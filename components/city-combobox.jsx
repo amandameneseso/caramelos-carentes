@@ -47,6 +47,7 @@ export default function CityCombobox({
   onChange,
   placeholder = "Digite e escolha a cidade",
   showHint = true,
+  inputClassName,
 }) {
   const listId = useId();
   const [query, setQuery] = useState(value ?? "");
@@ -132,6 +133,7 @@ export default function CityCombobox({
         aria-controls={listId}
         aria-autocomplete="list"
         aria-invalid={notChosen || undefined}
+        className={inputClassName}
       />
 
       {options.length > 0 && (

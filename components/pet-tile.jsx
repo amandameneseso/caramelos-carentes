@@ -5,8 +5,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { PawPrint } from "lucide-react";
 
-// Card simples de pet, usado na página inicial e no Feed: foto, nome e o
-// essencial. O card inteiro é o link. badge é o selo opcional sobre a foto.
+// Card simples de pet, usado na página inicial, no Feed e em Adotar: foto,
+// nome e o essencial. O card inteiro é o link. badge é o selo opcional sobre
+// a foto.
 export default function PetTile({
   pet,
   badge,

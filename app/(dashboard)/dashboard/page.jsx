@@ -12,43 +12,12 @@ import PetFilters, {
   NO_FILTERS,
   filterPets,
 } from "@/components/feed/pet-filters";
-import PetTile, { PetTileSkeleton } from "@/components/pet-tile";
+import { PetTileSkeleton } from "@/components/pet-tile";
+import StatusPetTile from "@/components/status-pet-tile";
 import { buttonClass, containerClass, textLinkClass } from "@/lib/styles";
 
 const petGridClass =
   "grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 md:gap-x-7 md:gap-y-10";
-
-// Situação do pedido de quem está vendo, mostrada sobre a foto. Pedidos
-// cancelados ou encerrados não aparecem: a pessoa pode pedir de novo.
-const APPLICATION_BADGES = {
-  pendente: "Aguardando resposta",
-  aprovada: "Pedido aprovado",
-  concluida: "Adoção concluída",
-  rejeitada: "Pedido recusado",
-};
-
-function FeedPetTile({ pet }) {
-  const application = pet.myApplication;
-  const badge =
-    APPLICATION_BADGES[application?.status] ??
-    (pet.adoptionState === "em_processo" ? "Em processo de adoção" : null);
-
-  // pedido aprovado ou concluído: o que interessa é a solicitação
-  if (
-    application?.status === "aprovada" ||
-    application?.status === "concluida"
-  ) {
-    return (
-      <PetTile
-        pet={pet}
-        badge={badge}
-        href={`/dashboard/applications/${application._id}`}
-        linkText="Ver solicitação"
-      />
-    );
-  }
-  return <PetTile pet={pet} badge={badge} />;
-}
 
 function PetResults({ pets, filters }) {
   if (pets === undefined) {
@@ -72,7 +41,7 @@ function PetResults({ pets, filters }) {
   return (
     <div className={petGridClass}>
       {visiblePets.map((pet) => (
-        <FeedPetTile key={pet._id} pet={pet} />
+        <StatusPetTile key={pet._id} pet={pet} />
       ))}
     </div>
   );
