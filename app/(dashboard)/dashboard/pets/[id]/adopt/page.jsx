@@ -1,39 +1,260 @@
 "use client";
 
-import { useState } from "react";
-import { useQuery, useMutation } from "convex/react";
+import { useEffect, useRef, useState } from "react";
+import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import { api } from "@/convex/_generated/api";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { ArrowLeft, Contact, Mail, PawPrint, Phone, Send } from "lucide-react";
-import { useParams, useRouter } from "next/navigation";
-import { toast } from "sonner";
-import Link from "next/link";
+import { ArrowLeft, PawPrint } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { toast } from "sonner";
+import { figtree } from "@/app/fonts";
 import LoadingSpinner from "@/components/loading-spinner";
+import { api } from "@/convex/_generated/api";
 import { LIMITS } from "@/convex/lib/limits";
+import { buttonClass, textLinkClass } from "@/lib/styles";
+import { cn } from "@/lib/utils";
+
+const pageClass = `${figtree.className} text-ink-900 min-h-[calc(100vh-76px)] bg-white`;
+const wrapClass = "mx-auto max-w-[1120px] px-5 pt-4 pb-20 md:px-8";
+const titleClass =
+  "font-heading text-[clamp(32px,3.6vw,44px)] leading-[1.05] font-bold tracking-[-0.02em] text-balance break-words";
+const linkClass = `${textLinkClass} text-primary-700 hover:text-ink-900`;
+const errorClass = "font-semibold text-red-700";
+
+// Os valores são os aceitos pelo servidor (convex/lib/validators.js).
+const QUESTIONS = [
+  {
+    field: "experience",
+    title: "Qual é a sua experiência com bichinhos?",
+    options: [
+      { value: "first-time", label: "É a primeira vez" },
+      { value: "some", label: "Pouca experiência" },
+      { value: "experienced", label: "Muita experiência" },
+      { value: "professional", label: "Sou profissional da área" },
+    ],
+  },
+  {
+    field: "livingSpace",
+    title: "Como é a sua casa?",
+    options: [
+      { value: "apartment", label: "Apartamento" },
+      { value: "house-no-yard", label: "Casa sem quintal" },
+      { value: "house-small-yard", label: "Casa com quintal pequeno" },
+      { value: "house-large-yard", label: "Casa com quintal grande" },
+      { value: "farm", label: "Propriedade rural" },
+    ],
+  },
+  {
+    field: "otherPets",
+    title: "Já tem outros bichinhos em casa?",
+    options: [
+      { value: "none", label: "Nenhum" },
+      { value: "dogs", label: "Cachorros" },
+      { value: "cats", label: "Gatos" },
+      { value: "both", label: "Cachorros e gatos" },
+      { value: "other", label: "Outros animais" },
+    ],
+  },
+];
+
+const REQUIRED_FIELDS = [...QUESTIONS.map(({ field }) => field), "reason"];
+
+// só a primeira letra maiúscula, como na página do pet
+const displayName = (name) => name.charAt(0).toUpperCase() + name.slice(1);
+
+function ChoiceQuestion({ question, value, onChange, showError }) {
+  const { field, title, options } = question;
+  const errorId = `${field}-erro`;
+
+  return (
+    <fieldset
+      className="min-w-0"
+      aria-describedby={showError ? errorId : undefined}
+    >
+      <legend className="mb-3 text-[17px] font-semibold">{title}</legend>
+      <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
+        {options.map((option) => (
+          <label
+            key={option.value}
+            className={cn(
+              "flex min-h-13 cursor-pointer items-center gap-3 rounded-[10px] border px-4 py-2 leading-snug transition-colors",
+              value === option.value
+                ? "border-ink-900 bg-primary-100 font-semibold"
+                : "border-ink-300 hover:border-ink-900",
+            )}
+          >
+            <input
+              type="radio"
+              name={field}
+              value={option.value}
+              checked={value === option.value}
+              onChange={() => onChange(option.value)}
+              className="accent-primary-700 size-5 shrink-0 cursor-pointer"
+            />
+            {option.label}
+          </label>
+        ))}
+      </div>
+      {showError && (
+        <p id={errorId} className={`${errorClass} mt-1.5`}>
+          Escolha uma opção.
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+function TextQuestion({
+  field,
+  title,
+  hint,
+  value,
+  onChange,
+  optional = false,
+  showError = false,
+}) {
+  const hintId = `${field}-dica`;
+  const errorId = `${field}-erro`;
+
+  return (
+    <div>
+      <label htmlFor={field} className="text-[17px] font-semibold">
+        {title}
+        {optional && (
+          <span className="text-ink-600 font-normal"> (opcional)</span>
+        )}
+      </label>
+      <p id={hintId} className="text-ink-600">
+        {hint}
+      </p>
+      <textarea
+        id={field}
+        name={field}
+        rows={4}
+        maxLength={LIMITS.applicationText}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-describedby={showError ? `${hintId} ${errorId}` : hintId}
+        aria-invalid={showError}
+        className="border-ink-300 focus-visible:border-ink-900 mt-2.5 block w-full rounded-[10px] border bg-white px-4 py-3 leading-relaxed"
+      />
+      <div className="mt-1.5 flex justify-between gap-4">
+        <p id={errorId} className={errorClass}>
+          {showError && "Escreva o seu motivo."}
+        </p>
+        <p className="text-ink-600 shrink-0 text-[15px]">
+          {value.length} de {LIMITS.applicationText}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// O que o doador recebe se aprovar (getApplicantContact).
+function ContactBox({ user, className }) {
+  return (
+    <section
+      className={cn(
+        "bg-secondary-100 flex flex-col items-start gap-3 rounded-[10px] p-6",
+        className,
+      )}
+    >
+      <h2 className="font-heading text-xl leading-tight font-bold">
+        Seu contato
+      </h2>
+      <p>Se a solicitação for aprovada, o doador vai receber o seu contato:</p>
+      <div className="w-full font-semibold break-words">
+        <p>{user.email || "Email não cadastrado"}</p>
+        <p>{user.phone || "Telefone não cadastrado"}</p>
+      </div>
+      {/* nova aba, para não perder o que já foi preenchido; o contato muda
+          aqui assim que for salvo */}
+      <Link
+        href="/dashboard/settings"
+        target="_blank"
+        className={textLinkClass}
+      >
+        {user.phone ? "Atualizar contato" : "Cadastrar telefone"}
+      </Link>
+    </section>
+  );
+}
+
+// Tela curta, sem formulário: pet removido, não disponível etc.
+function Notice({ title, text, href, linkText }) {
+  return (
+    <div className={pageClass}>
+      <div className={`${wrapClass} flex flex-col items-start gap-4 pt-16`}>
+        <h1 className={titleClass}>{title}</h1>
+        <p className="text-lg">{text}</p>
+        <Link href={href} className={`${buttonClass} mt-2`}>
+          {linkText}
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function ApplicationSent({ applicationId, pet, petName }) {
+  const headingRef = useRef(null);
+
+  // o formulário some: volta ao topo e avisa quem usa leitor de tela
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+    headingRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  return (
+    <div className={pageClass}>
+      <div
+        className={`${wrapClass} flex flex-col gap-12 pt-12 md:flex-row md:items-center md:gap-20 md:pt-16`}
+      >
+        <div className="flex min-w-0 flex-1 flex-col gap-5">
+          <h1
+            ref={headingRef}
+            tabIndex={-1}
+            className={`${titleClass} outline-none`}
+          >
+            Solicitação enviada!
+          </h1>
+          <p className="max-w-[460px] text-lg">
+            Agora é com quem está doando {petName}. A resposta chega nas suas
+            notificações.
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-7 gap-y-3">
+            <Link
+              href={`/dashboard/applications/${applicationId}`}
+              className={buttonClass}
+            >
+              Acompanhar solicitação
+            </Link>
+            <Link href="/dashboard/discover" className={textLinkClass}>
+              Ver outros pets
+            </Link>
+          </div>
+        </div>
+        {pet.images?.[0] && (
+          <div className="bg-background-100 relative h-[320px] w-full max-w-[360px] overflow-hidden rounded-t-full md:h-[380px] md:w-[36%]">
+            <Image
+              src={pet.images[0]}
+              alt={displayName(pet.name)}
+              fill
+              sizes="360px"
+              className="object-cover"
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function AdoptPage() {
   const { id } = useParams();
-  const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showErrors, setShowErrors] = useState(false);
+  const [sentId, setSentId] = useState(null); // solicitação recém-enviada
   const [formData, setFormData] = useState({
     experience: "",
     livingSpace: "",
@@ -44,51 +265,115 @@ export default function AdoptPage() {
   });
 
   const currentUser = useQuery(api.users.getCurrentUser);
-  const pet = useQuery(api.pets.getPetById, { id: id });
-  const owner = useQuery(
-    api.users.getUserById,
-    pet?.ownerId ? { id: pet.ownerId } : "skip",
+  const pet = useQuery(api.pets.getPetById, { id });
+  const application = useQuery(
+    api.applications.getApplicationByPetAndApplicant,
+    currentUser && pet ? { petId: pet._id } : "skip",
   );
-
   const createApplication = useMutation(api.applications.createApplication);
 
-  const handleInputChange = (field, value) => {
-    setFormData((prev) => ({
-      ...prev,
-      [field]: value,
-    }));
+  if (pet === null) {
+    return (
+      <Notice
+        title="Pet indisponível"
+        text="Este pet foi removido do site pelo doador."
+        href="/dashboard/discover"
+        linkText="Ver outros pets"
+      />
+    );
+  }
+  if (!pet || !currentUser || application === undefined) {
+    return <LoadingSpinner />;
+  }
+
+  const article = pet.gender === "Fêmea" ? "a" : "o";
+  // espaço fixo: o artigo não fica sozinho no fim da linha
+  const petName = `${article}\u00a0${displayName(pet.name)}`;
+  const petHref = `/dashboard/pets/${pet._id}`;
+
+  if (sentId) {
+    return (
+      <ApplicationSent applicationId={sentId} pet={pet} petName={petName} />
+    );
+  }
+
+  // As mesmas regras do servidor (createApplication), para ninguém preencher
+  // tudo e só então descobrir que não pode enviar. Durante o envio não vale:
+  // a solicitação nova chega aqui antes da tela de confirmação.
+  if (!isSubmitting) {
+    if (pet.ownerId === currentUser._id) {
+      return (
+        <Notice
+          title="Este pet é seu"
+          text="Você não pode adotar um pet que você mesmo está doando."
+          href={petHref}
+          linkText="Voltar para o pet"
+        />
+      );
+    }
+    if (
+      application &&
+      !["cancelada", "encerrada"].includes(application.status)
+    ) {
+      return (
+        <Notice
+          title="Você já enviou uma solicitação"
+          text={`Veja nela a resposta de quem está doando ${petName}.`}
+          href={`/dashboard/applications/${application._id}`}
+          linkText="Ver solicitação"
+        />
+      );
+    }
+    if (!pet.isAvailable) {
+      return (
+        <Notice
+          title="Adoção indisponível"
+          text="No momento, este pet não está disponível para adoção."
+          href="/dashboard/discover"
+          linkText="Ver outros pets"
+        />
+      );
+    }
+  }
+
+  // Experiência e tipo de casa também são perguntados nas Configurações:
+  // quem já respondeu lá encontra essas opções marcadas (e pode trocar).
+  const saved = currentUser.preferences ?? {};
+  const answers = {
+    ...formData,
+    experience: formData.experience || saved.experience || "",
+    livingSpace: formData.livingSpace || saved.livingSpace || "",
   };
+  const usedSaved = Boolean(saved.experience || saved.livingSpace);
+
+  const setField = (field, value) =>
+    setFormData((prev) => ({ ...prev, [field]: value }));
+  const isMissing = (field) => !answers[field].trim();
+  const hasErrors = showErrors && REQUIRED_FIELDS.some(isMissing);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
 
-    if (!currentUser || !pet || !owner) {
-      toast.error("Informações obrigatórias ausentes");
-      return;
-    }
-
-    // Validar campos obrigatórios
-    const requiredFields = ["experience", "livingSpace", "otherPets", "reason"];
-    const missingFields = requiredFields.filter(
-      (field) => !formData[field].trim(),
-    );
-
-    if (missingFields.length > 0) {
-      toast.error("Por favor, preencha todos os campos obrigatórios.");
+    const firstMissing = REQUIRED_FIELDS.find(isMissing);
+    if (firstMissing) {
+      setShowErrors(true);
+      // leva até a primeira pergunta sem resposta
+      const control = e.currentTarget.elements[firstMissing];
+      const target = control instanceof RadioNodeList ? control[0] : control;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "center" });
       return;
     }
 
     setIsSubmitting(true);
-
     try {
-      // Criar solicitação (o servidor define solicitante/dono e notifica o dono)
-      await createApplication({
+      // o servidor define solicitante e dono, e notifica o dono
+      const applicationId = await createApplication({
         petId: pet._id,
-        applicationData: formData,
+        applicationData: answers,
       });
-
-      toast.success("Solicitação enviada com sucesso!");
-      router.push(`/dashboard/pets/${pet._id}`);
+      setSentId(applicationId);
     } catch (error) {
       console.error("Erro ao enviar a solicitação.", error);
       toast.error(
@@ -101,259 +386,118 @@ export default function AdoptPage() {
     }
   };
 
-  if (!pet || !currentUser) {
-    return <LoadingSpinner />;
-  }
-
   return (
-    <div className="mx-auto max-w-4xl p-6">
-      {/* Header */}
-      <div className="mb-8">
-        <Link href={`/dashboard/pets/${pet._id}`}>
-          <Button variant="ghost" className="mb-4">
-            <ArrowLeft className="mr-2 size-4" />
-            Voltar ao perfil de {pet.name}
-          </Button>
+    <div className={pageClass}>
+      <div className={wrapClass}>
+        <Link href={petHref} className={`${linkClass} mb-4 gap-1.5`}>
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          Voltar para {petName}
         </Link>
 
-        <div className="text-center">
-          <PawPrint className="mx-auto mb-4 size-12 text-orange-500" />
-          <h1 className="mb-2 text-3xl font-bold text-gray-900">
-            Adotar {pet.name}
-          </h1>
-          <p className="mx-auto w-[85%]">
-            Caso você tenha interesse em adotar este animalzinho, preencha os
-            dados abaixo e clique em Enviar para iniciar o processo de adoção. O
-            dono do pet será notificado e receberá a solicitação.
-          </p>
-        </div>
-      </div>
-
-      {/* resumo do pet */}
-      <Card className="mb-8">
-        <CardHeader>
-          <CardTitle>Resumo</CardTitle>
-        </CardHeader>
-
-        <CardContent>
-          <div className="flex items-center space-x-5">
-            <div className="relative size-24 shrink-0 overflow-hidden rounded-lg bg-gray-100">
-              {pet.images && pet.images.length > 0 ? (
-                <Image
-                  src={pet.images[0]} // Usa a primeira imagem
-                  alt={`Foto de ${pet.name}`}
-                  fill
-                  className="object-cover"
-                />
-              ) : (
-                <div className="flex size-full items-center justify-center">
-                  <PawPrint className="size-8 text-gray-400" />
-                </div>
-              )}
-            </div>
-
-            <div>
-              <h3 className="text-lg font-semibold">{pet.name}</h3>
-              <p>
-                {pet.breed} &middot; {pet.type}
-              </p>
-              <p>
-                &quot;Obrigado por querer me adotar e me dar um novo lar
-                :D&quot;
-              </p>
-              <p className="text-sm text-gray-500">
-                {pet.age} anos &middot; {pet.location}
+        <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-20">
+          <form
+            onSubmit={handleSubmit}
+            noValidate
+            aria-label="Solicitação de adoção"
+            className="flex min-w-0 flex-col gap-10"
+          >
+            <div className="flex flex-col gap-3">
+              <h1 className={titleClass}>Quero adotar {petName}</h1>
+              <p className="max-w-[520px] text-[17px]">
+                Conte um pouco sobre você e a sua casa. Quem está doando irá ler
+                suas respostas.
+                {usedSaved &&
+                  " Já marcamos o que você respondeu nas Configurações."}
               </p>
             </div>
-          </div>
-        </CardContent>
-      </Card>
 
-      {/* formulário */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Solicitação de adoção</CardTitle>
-          <CardDescription>
-            Por favor, forneça informações detalhadas para nos ajudar a garantir
-            o novo lar perfeito para {pet.name}.
-          </CardDescription>
-        </CardHeader>
-
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <div>
-              <Label htmlFor="experience">Experiência com bichinhos *</Label>
-              <Select
-                value={formData.experience}
-                onValueChange={(value) =>
-                  handleInputChange("experience", value)
-                }
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Selecione seu nível de experiência" />
-                </SelectTrigger>
-
-                <SelectContent>
-                  <SelectItem value="first-time">
-                    Dono de um bichinho pela primeira vez
-                  </SelectItem>
-                  <SelectItem value="some">Pouca experiência</SelectItem>
-                  <SelectItem value="experienced">Muita experiência</SelectItem>
-                  <SelectItem value="professional">
-                    Profissional (veterinário, treinador, etc.)
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div>
-              <Label htmlFor="livingSpace">Espaço habitacional *</Label>
-              <Select
-                value={formData.livingSpace}
-                onValueChange={(value) =>
-                  handleInputChange("livingSpace", value)
-                }
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Descreva seu espaço habitacional" />
-                </SelectTrigger>
-
-                <SelectContent>
-                  <SelectItem value="apartment">Apartamento</SelectItem>
-                  <SelectItem value="house-no-yard">
-                    Casa sem quintal
-                  </SelectItem>
-                  <SelectItem value="house-small-yard">
-                    Casa com quintal pequeno
-                  </SelectItem>
-                  <SelectItem value="house-large-yard">
-                    Casa com quintal grande
-                  </SelectItem>
-                  <SelectItem value="farm">Propriedade rural</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div>
-              <Label htmlFor="otherPets">Outros bichinhos na casa *</Label>
-              <Select
-                value={formData.otherPets}
-                onValueChange={(value) => handleInputChange("otherPets", value)}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Você tem outros animais de estimação?" />
-                </SelectTrigger>
-
-                <SelectContent>
-                  <SelectItem value="none">Nenhum outro animal</SelectItem>
-                  <SelectItem value="dogs">Cachorro(s)</SelectItem>
-                  <SelectItem value="cats">Gato(s)</SelectItem>
-                  <SelectItem value="both">Cachorro(s) e gato(s)</SelectItem>
-                  <SelectItem value="other">Outros animais</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div>
-              <Label htmlFor="reason">
-                Por que você quer adotar {pet.name}? *
-              </Label>
-              <Textarea
-                id="reason"
-                placeholder="Conte-nos por que você tem interesse em adotar este animal de estimação..."
-                value={formData.reason}
-                onChange={(e) => handleInputChange("reason", e.target.value)}
-                rows={3}
-                maxLength={LIMITS.applicationText}
+            {QUESTIONS.map((question) => (
+              <ChoiceQuestion
+                key={question.field}
+                question={question}
+                value={answers[question.field]}
+                onChange={(value) => setField(question.field, value)}
+                showError={showErrors && isMissing(question.field)}
               />
-            </div>
+            ))}
 
-            <div>
-              <Label htmlFor="references">Referências (opcional)</Label>
-              <Textarea
-                id="references"
-                placeholder="Por favor, forneça informações para referências (veterinário, experiência anterior com animais de estimação, etc.)..."
-                value={formData.references}
-                onChange={(e) =>
-                  handleInputChange("references", e.target.value)
-                }
-                rows={3}
-                maxLength={LIMITS.applicationText}
-              />
-            </div>
+            <TextQuestion
+              field="reason"
+              title={`Por que você quer adotar ${petName}?`}
+              hint="O que chamou sua atenção e como seria a rotina de vocês."
+              value={formData.reason}
+              onChange={(value) => setField("reason", value)}
+              showError={showErrors && isMissing("reason")}
+            />
+            <TextQuestion
+              field="references"
+              title="Referências"
+              hint="Um veterinário ou alguém que já viu você cuidar de um pet."
+              value={formData.references}
+              onChange={(value) => setField("references", value)}
+              optional
+            />
+            <TextQuestion
+              field="additionalInfo"
+              title="Mais alguma coisa?"
+              hint="O que mais você quiser contar."
+              value={formData.additionalInfo}
+              onChange={(value) => setField("additionalInfo", value)}
+              optional
+            />
 
-            <div>
-              <Label htmlFor="additionalInfo">
-                Informações adicionais (opcional)
-              </Label>
-              <Textarea
-                id="additionalInfo"
-                placeholder="Qualquer informação adicional que você queira compartilhar..."
-                value={formData.additionalInfo}
-                onChange={(e) =>
-                  handleInputChange("additionalInfo", e.target.value)
-                }
-                rows={3}
-                maxLength={LIMITS.applicationText}
-              />
-            </div>
+            {/* no computador, o contato fica na coluna ao lado */}
+            <ContactBox user={currentUser} className="lg:hidden" />
 
-            {/* o que o doador recebe se aprovar (getApplicantContact) */}
-            <div className="rounded-lg border bg-gray-50 p-4 text-sm">
-              <p className="mb-2 flex items-center gap-2 font-medium">
-                <Contact className="size-4" />
-                Se a solicitação for aprovada, o doador vai receber o seu
-                contato:
+            <div className="flex flex-col gap-3">
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className={cn(buttonClass, "w-full disabled:opacity-60")}
+              >
+                {isSubmitting ? "Enviando..." : "Enviar solicitação"}
+              </button>
+              <p role="alert" className={errorClass}>
+                {hasErrors && "Falta responder às perguntas marcadas acima."}
               </p>
-              <ul className="space-y-1 text-gray-700">
-                <li className="flex items-center gap-2">
-                  <Mail className="size-4 text-gray-500" />
-                  {currentUser.email || "E-mail não cadastrado"}
-                </li>
-                <li className="flex items-center gap-2">
-                  <Phone className="size-4 text-gray-500" />
-                  {currentUser.phone ? (
-                    currentUser.phone
-                  ) : (
-                    <span>
-                      Telefone não cadastrado.{" "}
-                      {/* nova aba, para não perder o que já foi preenchido;
-                          o telefone aparece aqui assim que for salvo */}
-                      <Link
-                        href="/dashboard/settings"
-                        target="_blank"
-                        className="text-primary font-medium underline underline-offset-2"
-                      >
-                        Cadastrar telefone
-                      </Link>
-                    </span>
-                  )}
-                </li>
-              </ul>
-            </div>
-
-            <div className="flex justify-end space-x-4">
-              <Link href={`/dashboard/pets/${pet._id}`}>
-                <Button variant="outline">Cancelar</Button>
-              </Link>
-
-              <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? (
-                  <>
-                    <div className="mr-2 size-4 animate-spin rounded-full border-b-2 border-white"></div>
-                    Enviando...
-                  </>
-                ) : (
-                  <>
-                    <Send className="mr-2 size-4" />
-                    Enviar solicitação
-                  </>
-                )}
-              </Button>
             </div>
           </form>
-        </CardContent>
-      </Card>
+
+          <aside aria-label="Resumo" className="hidden flex-col gap-8 lg:flex">
+            <div className="flex flex-col gap-4">
+              <div className="bg-background-100 relative aspect-square overflow-hidden rounded-[10px]">
+                {pet.images?.[0] ? (
+                  <Image
+                    src={pet.images[0]}
+                    alt={displayName(pet.name)}
+                    fill
+                    sizes="300px"
+                    className="object-cover"
+                  />
+                ) : (
+                  <div className="flex size-full items-center justify-center">
+                    <PawPrint
+                      className="size-14 text-neutral-300"
+                      aria-hidden="true"
+                    />
+                  </div>
+                )}
+              </div>
+              <div className="text-ink-600">
+                <p className="font-heading text-ink-900 text-[22px] leading-snug font-bold break-words">
+                  {displayName(pet.name)}
+                </p>
+                <p className="first-letter:uppercase">
+                  {pet.breed}, {pet.age} {pet.age === 1 ? "ano" : "anos"}, porte{" "}
+                  {pet.size.toLowerCase()}
+                </p>
+                <p>{pet.location}</p>
+              </div>
+            </div>
+            <ContactBox user={currentUser} />
+          </aside>
+        </div>
+      </div>
     </div>
   );
 }
