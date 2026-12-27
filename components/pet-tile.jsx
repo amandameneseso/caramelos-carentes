@@ -4,11 +4,11 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { PawPrint } from "lucide-react";
-import { breedText } from "@/lib/utils";
+import { breedText, displayName } from "@/lib/utils";
 
-// Card simples de pet, usado na página inicial, no Feed e em Adotar: foto,
-// nome e o essencial. O card inteiro é o link. badge é o selo opcional sobre
-// a foto.
+// Card simples de pet, usado na página inicial, no Feed, em Adotar e no
+// perfil: foto, nome e o essencial. O card inteiro é o link. badge é o selo
+// opcional sobre a foto; linkText={null} tira o texto do link.
 export default function PetTile({
   pet,
   badge,
@@ -42,16 +42,18 @@ export default function PetTile({
       </div>
       <div className="text-ink-600 flex flex-col gap-0.5">
         <h3 className="font-heading text-ink-900 text-xl leading-snug font-bold break-words md:text-[22px]">
-          {pet.name}
+          {displayName(pet.name)}
         </h3>
         <span>
           {breedText(pet.breed)}, {pet.age} {pet.age === 1 ? "ano" : "anos"},
           porte {pet.size.toLowerCase()}
         </span>
         <span>{pet.location}</span>
-        <span className="text-primary-700 group-hover:text-ink-900 mt-2 font-semibold underline underline-offset-4">
-          {linkText}
-        </span>
+        {linkText && (
+          <span className="text-primary-700 group-hover:text-ink-900 mt-2 font-semibold underline underline-offset-4">
+            {linkText}
+          </span>
+        )}
       </div>
     </Link>
   );

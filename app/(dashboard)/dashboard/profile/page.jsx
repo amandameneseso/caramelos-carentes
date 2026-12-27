@@ -1,326 +1,150 @@
 "use client";
 
-import { useQuery } from "convex/react";
 import { useUser } from "@clerk/nextjs";
-import { api } from "@/convex/_generated/api";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
-import {
-  User,
-  MapPin,
-  Phone,
-  Mail,
-  PawPrint,
-  PlusCircle,
-  Settings,
-  Calendar,
-  House,
-} from "lucide-react";
+import { useQuery } from "convex/react";
+import { User } from "lucide-react";
 import Link from "next/link";
-import PetCard from "@/components/pet-card";
-import ApplicationStatusBadge from "@/components/application-status-badge";
+import { figtree } from "@/app/fonts";
 import LoadingSpinner from "@/components/loading-spinner";
+import MyPetTile from "@/components/my-pet-tile";
+import { PetTileSkeleton } from "@/components/pet-tile";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { api } from "@/convex/_generated/api";
+import { buttonClass } from "@/lib/styles";
+import { cn } from "@/lib/utils";
 
-// Quantas solicitações o perfil mostra antes do "Ver todas".
-const PREVIEW_COUNT = 3;
+const sectionTitleClass =
+  "font-heading text-[26px] leading-tight font-bold md:text-[28px]";
+const petGridClass =
+  "grid grid-cols-1 gap-x-7 gap-y-10 min-[480px]:grid-cols-2 lg:grid-cols-3";
 
-const petCount = (n) => (n === 1 ? "1 pet" : `${n} pets`);
+function ProfileHeader({ user, photo }) {
+  const isIncomplete = !user.location || !user.phone || !user.bio;
+
+  return (
+    <section
+      aria-label="Seus dados"
+      className="grid items-start gap-9 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-18"
+    >
+      <div className="flex min-w-0 flex-col items-start gap-x-8 gap-y-5 sm:flex-row">
+        <Avatar className="size-24 sm:size-32">
+          <AvatarImage src={photo} alt="" className="object-cover" />
+          <AvatarFallback className="bg-primary-200">
+            <User className="size-12" aria-hidden="true" />
+          </AvatarFallback>
+        </Avatar>
+        <div className="flex w-full min-w-0 flex-1 flex-col items-start gap-3.5">
+          <div className="w-full">
+            <h1 className="font-heading text-[clamp(32px,3.6vw,44px)] leading-[1.08] font-bold tracking-[-0.02em] text-balance break-words">
+              {user.name}
+            </h1>
+            <p className="text-ink-600 mt-1.5 text-[17px]">
+              {user.location || "Cidade não cadastrada"}
+            </p>
+          </div>
+          <p className="w-full max-w-[520px] text-[17px] leading-relaxed break-words whitespace-pre-line">
+            {user.bio ||
+              "Conte um pouco sobre você. Isso ajuda quem está doando a conhecer quem quer adotar."}
+          </p>
+          <Link
+            href="/dashboard/settings"
+            className="border-ink-900 hover:bg-background-100 mt-1.5 inline-flex min-h-12 items-center rounded-[10px] border bg-white px-5.5 font-semibold transition-colors"
+          >
+            {isIncomplete ? "Completar perfil" : "Editar perfil"}
+          </Link>
+        </div>
+      </div>
+
+      {/* o que o doador recebe ao aprovar (getApplicantContact) */}
+      <section className="bg-secondary-100 flex min-w-0 flex-col gap-2.5 rounded-[10px] p-6">
+        <h2 className="font-heading text-xl leading-tight font-bold">
+          Seu contato
+        </h2>
+        <div className="font-semibold break-words">
+          <p>{user.email || "Email não cadastrado"}</p>
+          <p>{user.phone || "Telefone não cadastrado"}</p>
+        </div>
+        <p>O doador recebe este contato quando aprova uma solicitação sua.</p>
+      </section>
+    </section>
+  );
+}
 
 export default function ProfilePage() {
   const { user } = useUser();
 
   const currentUser = useQuery(api.users.getCurrentUser);
-  const userPets = useQuery(
+  const pets = useQuery(
     api.pets.getPetsByOwner,
     currentUser ? { ownerId: currentUser._id } : "skip",
-  );
-  const applications = useQuery(
-    api.applications.getApplicationsByApplicant,
-    currentUser ? {} : "skip",
   );
   const receivedApplications = useQuery(
     api.applications.getApplicationsByOwner,
     currentUser ? {} : "skip",
   );
 
-  if (!currentUser) {
-    return <LoadingSpinner />;
-  }
+  if (!currentUser) return <LoadingSpinner />;
 
   // adotados ficam numa seção separada, fora de "Meus pets"
-  const activePets = userPets?.filter((pet) => pet.adoptionState !== "adotado");
-  const adoptedPets = userPets?.filter(
-    (pet) => pet.adoptionState === "adotado",
+  const activePets = pets?.filter((pet) => pet.adoptionState !== "adotado");
+  const adoptedPets =
+    pets?.filter((pet) => pet.adoptionState === "adotado") ?? [];
+
+  const renderTile = (pet) => (
+    <MyPetTile
+      key={pet._id}
+      pet={pet}
+      applications={(receivedApplications ?? []).filter(
+        (application) => application.petId === pet._id,
+      )}
+    />
   );
 
   return (
-    <div className="p-6">
-      {/* header */}
-      <Card className="mb-8">
-        <CardContent className="p-8">
-          <div className="flex flex-col items-start space-y-4 md:flex-row md:items-center md:space-y-0 md:space-x-6">
-            <Avatar className="size-24">
-              <AvatarImage src={user?.imageUrl} className="object-cover" />
-              <AvatarFallback className="text-2xl">
-                <User className="size-12" />
-              </AvatarFallback>
-            </Avatar>
+    <div
+      className={`${figtree.className} text-ink-900 min-h-[calc(100vh-76px)] bg-white`}
+    >
+      <div className="mx-auto flex max-w-[1120px] flex-col gap-14 px-5 pt-10 pb-20 md:gap-16 md:px-8 md:pt-12">
+        <ProfileHeader user={currentUser} photo={user?.imageUrl} />
 
-            <div className="flex-1">
-              <div className="flex flex-col md:flex-row md:items-center md:justify-between">
-                <div>
-                  <h1 className="mb-2 text-3xl font-bold text-gray-900">
-                    {currentUser.name}
-                  </h1>
-
-                  <div className="space-y-1 text-gray-600">
-                    {currentUser.location && (
-                      <div className="flex items-center space-x-2">
-                        <MapPin className="size-4" />
-                        <span>{currentUser.location}</span>
-                      </div>
-                    )}
-
-                    <div className="flex items-center space-x-2">
-                      <Mail className="size-4" />
-                      <span>{user?.emailAddresses[0]?.emailAddress}</span>
-                    </div>
-
-                    {currentUser.phone && (
-                      <div className="flex items-center space-x-2">
-                        <Phone className="size-4" />
-                        <span>{currentUser.phone}</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="mt-4 flex space-x-3 md:mt-0">
-                  <Link href="/dashboard/settings">
-                    <Button variant="outline">
-                      <Settings className="mr-2 size-4" />
-                      Editar perfil
-                    </Button>
-                  </Link>
-
-                  <Link href="/dashboard/add-pet">
-                    <Button>
-                      <PlusCircle className="mr-2 size-4" />
-                      Doar pet
-                    </Button>
-                  </Link>
-                </div>
-              </div>
-
-              {currentUser.bio && (
-                <p className="mt-4 leading-relaxed">{currentUser.bio}</p>
-              )}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* conteúdo */}
-      <div className="space-y-8">
-        {/* Meus pets */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center justify-between">
-              <div className="flex items-center">
-                <PawPrint className="mr-2 size-5" />
-                Meus pets
-              </div>
-
-              <Badge variant="secondary">
-                {petCount(activePets?.length ?? 0)}
-              </Badge>
-            </CardTitle>
-
-            <CardDescription>
-              Pets que você adicionou para doação
-            </CardDescription>
-          </CardHeader>
-
-          <CardContent>
-            {activePets && activePets.length > 0 ? (
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
-                {activePets.map((pet) => (
-                  <PetCard
-                    key={pet._id}
-                    pet={pet}
-                    currentUserId={currentUser._id}
-                  />
-                ))}
-              </div>
-            ) : (
-              <div className="py-12 text-center">
-                <PawPrint className="mx-auto mb-4 size-12 text-gray-400" />
-                <h3 className="mb-2 text-lg font-semibold text-gray-900">
-                  Nenhum pet cadastrado
-                </h3>
-                <p className="mb-4">
-                  Comece adicionando um animal de estimação que precise de um
-                  lar amoroso.
-                </p>
-                <Link href="/dashboard/add-pet">
-                  <Button>
-                    <PlusCircle className="mr-2 size-4" />
-                    Adicionar seu primeiro pet
-                  </Button>
-                </Link>
-              </div>
+        <section className="flex flex-col gap-7">
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            <h2 className={sectionTitleClass}>Meus pets</h2>
+            {activePets?.length > 0 && (
+              <Link
+                href="/dashboard/add-pet"
+                className={cn(buttonClass, "min-h-12 px-5.5")}
+              >
+                Doar pet
+              </Link>
             )}
-          </CardContent>
-        </Card>
+          </div>
+          {activePets?.length === 0 ? (
+            <div className="flex flex-col items-start gap-5">
+              <p className="max-w-[520px] text-[17px]">
+                {adoptedPets.length > 0
+                  ? "Você não tem nenhum pet para adoção no momento."
+                  : "Você ainda não cadastrou nenhum pet para adoção."}
+              </p>
+              <Link href="/dashboard/add-pet" className={buttonClass}>
+                Doar pet
+              </Link>
+            </div>
+          ) : (
+            <div className={petGridClass}>
+              {activePets
+                ? activePets.map(renderTile)
+                : [1, 2, 3].map((n) => <PetTileSkeleton key={n} />)}
+            </div>
+          )}
+        </section>
 
-        {/* Pets adotados */}
-        {adoptedPets && adoptedPets.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between">
-                <div className="flex items-center">
-                  <House className="mr-2 size-5" />
-                  Pets adotados
-                </div>
-                <Badge variant="secondary">
-                  {petCount(adoptedPets.length)}
-                </Badge>
-              </CardTitle>
-              <CardDescription>
-                Pets seus que já encontraram um lar
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
-                {adoptedPets.map((pet) => (
-                  <PetCard
-                    key={pet._id}
-                    pet={pet}
-                    currentUserId={currentUser._id}
-                  />
-                ))}
-              </div>
-            </CardContent>
-          </Card>
+        {adoptedPets.length > 0 && (
+          <section className="border-ink-100 flex flex-col gap-7 border-t pt-12">
+            <h2 className={sectionTitleClass}>Já encontraram um lar</h2>
+            <div className={petGridClass}>{adoptedPets.map(renderTile)}</div>
+          </section>
         )}
-
-        {/* Solicitações */}
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>Minhas solicitações</CardTitle>
-              <CardDescription>Solicitações que você enviou</CardDescription>
-            </CardHeader>
-
-            <CardContent>
-              {applications && applications.length > 0 ? (
-                <div className="space-y-4">
-                  {applications.slice(0, PREVIEW_COUNT).map((application) => (
-                    <div
-                      key={application._id}
-                      className="rounded-lg border p-4"
-                    >
-                      <div className="mb-2 flex items-center justify-between">
-                        <h4 className="font-medium">
-                          {application.pet?.name ?? "Pet removido"}
-                        </h4>
-                        <ApplicationStatusBadge status={application.status} />
-                      </div>
-
-                      <p className="mb-2 text-sm text-gray-600">
-                        Enviada em{" "}
-                        {new Date(application.createdAt).toLocaleDateString()}
-                      </p>
-
-                      <Link href={`/dashboard/applications/${application._id}`}>
-                        <Button size="sm" variant="outline">
-                          Ver solicitação
-                        </Button>
-                      </Link>
-                    </div>
-                  ))}
-                  {applications.length > PREVIEW_COUNT && (
-                    <Button variant="ghost" className="w-full" asChild>
-                      <Link href="/dashboard/applications">
-                        Ver todas ({applications.length})
-                      </Link>
-                    </Button>
-                  )}
-                </div>
-              ) : (
-                <div className="py-8 text-center">
-                  <Calendar className="mx-auto mb-2 size-8 text-gray-400" />
-                  <p className="text-gray-600">Nenhuma solicitação enviada</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Solicitações recebidas */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Solicitações recebidas</CardTitle>
-              <CardDescription>
-                Solicitações que você recebeu para seus pets
-              </CardDescription>
-            </CardHeader>
-
-            <CardContent>
-              {receivedApplications && receivedApplications.length > 0 ? (
-                <div className="space-y-4">
-                  {receivedApplications
-                    .slice(0, PREVIEW_COUNT)
-                    .map((application) => (
-                      <div
-                        key={application._id}
-                        className="rounded-lg border p-4"
-                      >
-                        <div className="mb-2 flex items-center justify-between">
-                          <h4 className="font-medium">
-                            {application.pet?.name ?? "Pet removido"}
-                          </h4>
-                          <ApplicationStatusBadge status={application.status} />
-                        </div>
-
-                        <p className="mb-2 text-sm text-gray-600">
-                          Recebida em{" "}
-                          {new Date(application.createdAt).toLocaleDateString()}
-                        </p>
-
-                        <Link
-                          href={`/dashboard/applications/${application._id}`}
-                        >
-                          <Button size="sm" variant="outline">
-                            Ver solicitação
-                          </Button>
-                        </Link>
-                      </div>
-                    ))}
-                  {receivedApplications.length > PREVIEW_COUNT && (
-                    <Button variant="ghost" className="w-full" asChild>
-                      <Link href="/dashboard/applications?tab=received">
-                        Ver todas ({receivedApplications.length})
-                      </Link>
-                    </Button>
-                  )}
-                </div>
-              ) : (
-                <div className="py-8 text-center">
-                  <Calendar className="mx-auto mb-2 size-8 text-gray-400" />
-                  <p className="text-gray-600">Nenhuma solicitação recebida</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
       </div>
     </div>
   );
