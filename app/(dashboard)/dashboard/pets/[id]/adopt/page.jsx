@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { ArrowLeft, PawPrint } from "lucide-react";
@@ -9,115 +9,30 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { toast } from "sonner";
 import { figtree } from "@/app/fonts";
+import {
+  ChoiceField,
+  errorClass,
+  focusField,
+  TextAreaField,
+} from "@/components/form-fields";
 import LoadingSpinner from "@/components/loading-spinner";
+import SuccessScreen from "@/components/success-screen";
 import { api } from "@/convex/_generated/api";
 import { LIMITS } from "@/convex/lib/limits";
 import { APPLICATION_QUESTIONS } from "@/lib/application-questions";
 import { buttonClass, textLinkClass } from "@/lib/styles";
-import { cn } from "@/lib/utils";
+import { breedText, cn, displayName } from "@/lib/utils";
 
 const pageClass = `${figtree.className} text-ink-900 min-h-[calc(100vh-76px)] bg-white`;
 const wrapClass = "mx-auto max-w-[1120px] px-5 pt-4 pb-20 md:px-8";
 const titleClass =
   "font-heading text-[clamp(32px,3.6vw,44px)] leading-[1.05] font-bold tracking-[-0.02em] text-balance break-words";
 const linkClass = `${textLinkClass} text-primary-700 hover:text-ink-900`;
-const errorClass = "font-semibold text-red-700";
 
 const REQUIRED_FIELDS = [
   ...APPLICATION_QUESTIONS.map(({ field }) => field),
   "reason",
 ];
-
-// só a primeira letra maiúscula, como na página do pet
-const displayName = (name) => name.charAt(0).toUpperCase() + name.slice(1);
-
-function ChoiceQuestion({ question, value, onChange, showError }) {
-  const { field, title, options } = question;
-  const errorId = `${field}-erro`;
-
-  return (
-    <fieldset
-      className="min-w-0"
-      aria-describedby={showError ? errorId : undefined}
-    >
-      <legend className="mb-3 text-[17px] font-semibold">{title}</legend>
-      <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
-        {options.map((option) => (
-          <label
-            key={option.value}
-            className={cn(
-              "flex min-h-13 cursor-pointer items-center gap-3 rounded-[10px] border px-4 py-2 leading-snug transition-colors",
-              value === option.value
-                ? "border-ink-900 bg-primary-100 font-semibold"
-                : "border-ink-300 hover:border-ink-900",
-            )}
-          >
-            <input
-              type="radio"
-              name={field}
-              value={option.value}
-              checked={value === option.value}
-              onChange={() => onChange(option.value)}
-              className="accent-primary-700 size-5 shrink-0 cursor-pointer"
-            />
-            {option.label}
-          </label>
-        ))}
-      </div>
-      {showError && (
-        <p id={errorId} className={`${errorClass} mt-1.5`}>
-          Escolha uma opção.
-        </p>
-      )}
-    </fieldset>
-  );
-}
-
-function TextQuestion({
-  field,
-  title,
-  hint,
-  value,
-  onChange,
-  optional = false,
-  showError = false,
-}) {
-  const hintId = `${field}-dica`;
-  const errorId = `${field}-erro`;
-
-  return (
-    <div>
-      <label htmlFor={field} className="text-[17px] font-semibold">
-        {title}
-        {optional && (
-          <span className="text-ink-600 font-normal"> (opcional)</span>
-        )}
-      </label>
-      <p id={hintId} className="text-ink-600">
-        {hint}
-      </p>
-      <textarea
-        id={field}
-        name={field}
-        rows={4}
-        maxLength={LIMITS.applicationText}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-describedby={showError ? `${hintId} ${errorId}` : hintId}
-        aria-invalid={showError}
-        className="border-ink-300 focus-visible:border-ink-900 mt-2.5 block w-full rounded-[10px] border bg-white px-4 py-3 leading-relaxed"
-      />
-      <div className="mt-1.5 flex justify-between gap-4">
-        <p id={errorId} className={errorClass}>
-          {showError && "Escreva o seu motivo."}
-        </p>
-        <p className="text-ink-600 shrink-0 text-[15px]">
-          {value.length} de {LIMITS.applicationText}
-        </p>
-      </div>
-    </div>
-  );
-}
 
 // O que o doador recebe se aprovar (getApplicantContact).
 function ContactBox({ user, className }) {
@@ -159,60 +74,6 @@ function Notice({ title, text, href, linkText }) {
         <Link href={href} className={`${buttonClass} mt-2`}>
           {linkText}
         </Link>
-      </div>
-    </div>
-  );
-}
-
-function ApplicationSent({ applicationId, pet, petName }) {
-  const headingRef = useRef(null);
-
-  // o formulário some: volta ao topo e avisa quem usa leitor de tela
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "instant" });
-    headingRef.current?.focus({ preventScroll: true });
-  }, []);
-
-  return (
-    <div className={pageClass}>
-      <div
-        className={`${wrapClass} flex flex-col gap-12 pt-12 md:flex-row md:items-center md:gap-20 md:pt-16`}
-      >
-        <div className="flex min-w-0 flex-1 flex-col gap-5">
-          <h1
-            ref={headingRef}
-            tabIndex={-1}
-            className={`${titleClass} outline-none`}
-          >
-            Solicitação enviada!
-          </h1>
-          <p className="max-w-[460px] text-lg">
-            Agora é com quem está doando {petName}. A resposta chega nas suas
-            notificações.
-          </p>
-          <div className="mt-2 flex flex-wrap items-center gap-x-7 gap-y-3">
-            <Link
-              href={`/dashboard/applications/${applicationId}`}
-              className={buttonClass}
-            >
-              Acompanhar solicitação
-            </Link>
-            <Link href="/dashboard/discover" className={textLinkClass}>
-              Ver outros pets
-            </Link>
-          </div>
-        </div>
-        {pet.images?.[0] && (
-          <div className="bg-background-100 relative h-[320px] w-full max-w-[360px] overflow-hidden rounded-t-full md:h-[380px] md:w-[36%]">
-            <Image
-              src={pet.images[0]}
-              alt={displayName(pet.name)}
-              fill
-              sizes="360px"
-              className="object-cover"
-            />
-          </div>
-        )}
       </div>
     </div>
   );
@@ -261,7 +122,22 @@ export default function AdoptPage() {
 
   if (sentId) {
     return (
-      <ApplicationSent applicationId={sentId} pet={pet} petName={petName} />
+      <SuccessScreen
+        title="Solicitação enviada!"
+        text={`Agora é com quem está doando ${petName}. A resposta chega nas suas notificações.`}
+        image={pet.images?.[0]}
+        alt={displayName(pet.name)}
+      >
+        <Link
+          href={`/dashboard/applications/${sentId}`}
+          className={buttonClass}
+        >
+          Acompanhar solicitação
+        </Link>
+        <Link href="/dashboard/discover" className={textLinkClass}>
+          Ver outros pets
+        </Link>
+      </SuccessScreen>
     );
   }
 
@@ -326,11 +202,7 @@ export default function AdoptPage() {
     const firstMissing = REQUIRED_FIELDS.find(isMissing);
     if (firstMissing) {
       setShowErrors(true);
-      // leva até a primeira pergunta sem resposta
-      const control = e.currentTarget.elements[firstMissing];
-      const target = control instanceof RadioNodeList ? control[0] : control;
-      target.focus({ preventScroll: true });
-      target.scrollIntoView({ block: "center" });
+      focusField(e.currentTarget, firstMissing);
       return;
     }
 
@@ -380,24 +252,34 @@ export default function AdoptPage() {
             </div>
 
             {APPLICATION_QUESTIONS.map((question) => (
-              <ChoiceQuestion
+              <ChoiceField
                 key={question.field}
-                question={question}
+                field={question.field}
+                title={question.title}
+                options={question.options}
                 value={answers[question.field]}
                 onChange={(value) => setField(question.field, value)}
-                showError={showErrors && isMissing(question.field)}
+                error={
+                  showErrors &&
+                  isMissing(question.field) &&
+                  "Escolha uma opção."
+                }
               />
             ))}
 
-            <TextQuestion
+            <TextAreaField
+              maxLength={LIMITS.applicationText}
               field="reason"
               title={`Por que você quer adotar ${petName}?`}
               hint="O que chamou sua atenção e como seria a rotina de vocês."
               value={formData.reason}
               onChange={(value) => setField("reason", value)}
-              showError={showErrors && isMissing("reason")}
+              error={
+                showErrors && isMissing("reason") && "Escreva o seu motivo."
+              }
             />
-            <TextQuestion
+            <TextAreaField
+              maxLength={LIMITS.applicationText}
               field="references"
               title="Referências"
               hint="Um veterinário ou alguém que já viu você cuidar de um pet."
@@ -405,7 +287,8 @@ export default function AdoptPage() {
               onChange={(value) => setField("references", value)}
               optional
             />
-            <TextQuestion
+            <TextAreaField
+              maxLength={LIMITS.applicationText}
               field="additionalInfo"
               title="Mais alguma coisa?"
               hint="O que mais você quiser contar."
@@ -456,7 +339,8 @@ export default function AdoptPage() {
                   {displayName(pet.name)}
                 </p>
                 <p className="first-letter:uppercase">
-                  {pet.breed}, {pet.age} {pet.age === 1 ? "ano" : "anos"}, porte{" "}
+                  {breedText(pet.breed)}, {pet.age}{" "}
+                  {pet.age === 1 ? "ano" : "anos"}, porte{" "}
                   {pet.size.toLowerCase()}
                 </p>
                 <p>{pet.location}</p>

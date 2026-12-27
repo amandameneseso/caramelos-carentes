@@ -8,6 +8,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import { PawPrint, MapPin, Calendar, Weight, User } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
+import { breedText } from "@/lib/utils";
 
 // O pet vem das consultas de lista (getFilteredPets, getPetsByOwner,
 // getRecommendedPets) já com owner e myApplication (convex/lib/petCards.js),
@@ -96,7 +97,7 @@ export default function PetCard({ pet, currentUserId }) {
             <div>
               <h3 className="mt-[-10px] text-lg font-semibold">{pet.name}</h3>
               <p className="text-sm capitalize">
-                {pet.breed} &middot; {pet.type}
+                {breedText(pet.breed)} &middot; {pet.type}
               </p>
             </div>
 

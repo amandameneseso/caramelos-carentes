@@ -55,10 +55,10 @@ function assertValidLocation(location) {
 }
 
 // Textos do pet: obrigatórios não podem vir em branco, e nenhum passa do
-// limite. Num update, campo não enviado (undefined) não é conferido.
+// limite. A raça é opcional ("" = sem raça definida). Num update, campo não
+// enviado (undefined) não é conferido.
 function assertValidPetTexts({ name, breed, description, medicalInfo }) {
   assertNotBlank(name, "O nome");
-  assertNotBlank(breed, "A raça");
   assertNotBlank(description, "A descrição");
   assertMaxLength(name, LIMITS.petName, "O nome");
   assertMaxLength(breed, LIMITS.breed, "A raça");

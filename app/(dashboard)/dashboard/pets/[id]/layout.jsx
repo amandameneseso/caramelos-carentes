@@ -1,6 +1,7 @@
 import { fetchQuery } from "convex/nextjs";
 import { api } from "@/convex/_generated/api";
 import { BASE_OPEN_GRAPH } from "@/lib/site";
+import { breedText, displayName } from "@/lib/utils";
 
 // Título, descrição e foto do pet na prévia do link (WhatsApp, Instagram,
 // Google). A página em si é um componente de cliente; os metadados são
@@ -27,7 +28,7 @@ export async function generateMetadata({ params }) {
       ? `${pet.name} já foi adotado`
       : `${pet.name} para adoção em ${pet.location}`;
   const age = `${pet.age} ${pet.age === 1 ? "ano" : "anos"}`;
-  const breed = pet.breed.charAt(0).toUpperCase() + pet.breed.slice(1);
+  const breed = displayName(breedText(pet.breed));
   const summary = `${breed}, ${pet.gender.toLowerCase()}, ${age}, porte ${pet.size.toLowerCase()}.`;
   const description = truncate(`${summary} ${pet.description}`, 200);
   const url = `/dashboard/pets/${pet._id}`;

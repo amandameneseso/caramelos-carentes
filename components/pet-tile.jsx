@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { PawPrint } from "lucide-react";
+import { breedText } from "@/lib/utils";
 
 // Card simples de pet, usado na página inicial, no Feed e em Adotar: foto,
 // nome e o essencial. O card inteiro é o link. badge é o selo opcional sobre
@@ -44,8 +45,8 @@ export default function PetTile({
           {pet.name}
         </h3>
         <span>
-          {pet.breed}, {pet.age} {pet.age === 1 ? "ano" : "anos"}, porte{" "}
-          {pet.size.toLowerCase()}
+          {breedText(pet.breed)}, {pet.age} {pet.age === 1 ? "ano" : "anos"},
+          porte {pet.size.toLowerCase()}
         </span>
         <span>{pet.location}</span>
         <span className="text-primary-700 group-hover:text-ink-900 mt-2 font-semibold underline underline-offset-4">

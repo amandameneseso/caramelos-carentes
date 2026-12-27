@@ -13,7 +13,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { api } from "@/convex/_generated/api";
 import { APPLICATION_QUESTIONS, answerText } from "@/lib/application-questions";
 import { buttonClass, textLinkClass } from "@/lib/styles";
-import { cn } from "@/lib/utils";
+import { breedText, cn, displayName } from "@/lib/utils";
 
 const pageClass = `${figtree.className} text-ink-900 min-h-[calc(100vh-76px)] bg-white`;
 const wrapClass = "mx-auto max-w-[1120px] px-5 pt-4 pb-20 md:px-8";
@@ -21,9 +21,6 @@ const titleClass =
   "font-heading text-[clamp(32px,3.6vw,44px)] leading-[1.08] font-bold tracking-[-0.02em] text-balance break-words";
 const sectionTitleClass = "font-heading leading-tight font-bold";
 const linkClass = `${textLinkClass} text-primary-700 hover:text-ink-900 self-start`;
-
-// só a primeira letra maiúscula, como na página do pet
-const displayName = (name) => name.charAt(0).toUpperCase() + name.slice(1);
 
 function TextAnswer({ title, children }) {
   return (
@@ -243,7 +240,8 @@ export default function ApplicationDetailsPage() {
                     {displayName(pet.name)}
                   </p>
                   <p className="text-ink-600 first-letter:uppercase">
-                    {pet.breed}, {pet.age} {pet.age === 1 ? "ano" : "anos"}
+                    {breedText(pet.breed)}, {pet.age}{" "}
+                    {pet.age === 1 ? "ano" : "anos"}
                   </p>
                   <p className="text-ink-600">{pet.location}</p>
                 </div>

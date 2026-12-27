@@ -80,6 +80,12 @@ describe("limites de tamanho no servidor", () => {
     await expect(
       ana.as.mutation(api.pets.updatePet, { id, description: "" }),
     ).rejects.toThrow("em branco");
+
+    // a raça é opcional, no cadastro e na edição
+    const semRaca = await create({ breed: "" });
+    expect((await t.run((ctx) => ctx.db.get(semRaca))).breed).toBe("");
+    await ana.as.mutation(api.pets.updatePet, { id, breed: "" });
+    expect((await t.run((ctx) => ctx.db.get(id))).breed).toBe("");
   });
 
   test("solicitação: motivo obrigatório e textos até 450", async () => {

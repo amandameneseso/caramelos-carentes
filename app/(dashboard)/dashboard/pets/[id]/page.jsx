@@ -13,7 +13,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { api } from "@/convex/_generated/api";
 import { signInHref } from "@/lib/public-routes";
 import { buttonClass, textLinkClass } from "@/lib/styles";
-import { cn } from "@/lib/utils";
+import { breedText, cn, displayName } from "@/lib/utils";
 
 const OTHER_PETS = 4;
 
@@ -22,9 +22,6 @@ const wrapClass = "mx-auto max-w-[1120px] px-5 pt-4 pb-20 md:px-8";
 const sectionTitleClass = "font-heading text-2xl leading-tight font-bold";
 const linkClass = `${textLinkClass} text-primary-700 hover:text-ink-900`;
 const wideButtonClass = cn(buttonClass, "min-h-12 w-full text-center");
-
-// só a primeira letra maiúscula: "bolinha de neve" vira "Bolinha de neve"
-const displayName = (name) => name.charAt(0).toUpperCase() + name.slice(1);
 
 const yesNo = (value) => (value ? "Sim" : "Não");
 const formatBRL = (value) =>
@@ -260,7 +257,7 @@ export default function PetPage() {
             </p>
             <Facts
               items={[
-                ["Raça", pet.breed],
+                ["Raça", breedText(pet.breed)],
                 ["Idade", `${pet.age} ${pet.age === 1 ? "ano" : "anos"}`],
                 ["Sexo", pet.gender],
                 ["Porte", pet.size],

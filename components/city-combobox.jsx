@@ -47,6 +47,7 @@ export default function CityCombobox({
   onChange,
   placeholder = "Digite e escolha a cidade",
   showHint = true,
+  showError = false, // formulário enviado sem cidade: mostra o aviso
   inputClassName,
 }) {
   const listId = useId();
@@ -112,7 +113,8 @@ export default function CityCombobox({
     }
   };
 
-  const notChosen = showHint && !open && !value && query.trim() !== "";
+  const notChosen =
+    !open && !value && (showError || (showHint && query.trim() !== ""));
 
   return (
     <div className="relative">
@@ -171,7 +173,9 @@ export default function CityCombobox({
       )}
 
       {notChosen && (
-        <p className="mt-1 text-sm text-red-600">Escolha a cidade na lista.</p>
+        <p className="mt-1.5 font-semibold text-red-700">
+          Escolha a cidade na lista.
+        </p>
       )}
     </div>
   );

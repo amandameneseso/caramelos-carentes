@@ -1,33 +1,25 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import Image from "next/image";
-import { UploadButton } from "@uploadthing/react";
-import { Save, X } from "lucide-react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Checkbox } from "@/components/ui/checkbox";
-import CityCombobox from "./city-combobox";
-import { LIMITS } from "@/convex/lib/limits";
+import Link from "next/link";
 import { ConvexError } from "convex/values";
+import { PawPrint } from "lucide-react";
+import { toast } from "sonner";
+import CityCombobox from "./city-combobox";
+import {
+  ChoiceField,
+  errorClass,
+  fieldClass,
+  focusField,
+  InputField,
+  legendClass,
+  TextAreaField,
+} from "./form-fields";
+import PetPhotosField from "./pet-photos-field";
+import { LIMITS } from "@/convex/lib/limits";
+import { buttonClass, textLinkClass } from "@/lib/styles";
+import { breedText, cn, displayName } from "@/lib/utils";
 
 const EMPTY_PET = {
   name: "",
@@ -49,20 +41,43 @@ const EMPTY_PET = {
   isAvailable: true,
 };
 
-// Mesmo limite de convex/pets.js e app/api/uploadthing/core.js.
-const MAX_IMAGES = 5;
+const toOptions = (values) => values.map((value) => ({ value, label: value }));
 
-const REQUIRED_FIELDS = [
-  "name",
-  "type",
-  "breed",
-  "age",
-  "size",
-  "gender",
-  "description",
-  "activityLevel",
-  "location",
+// valores aceitos pelo servidor (convex/lib/validators.js)
+const TYPES = [
+  { value: "cachorro", label: "Cachorro" },
+  { value: "gato", label: "Gato" },
+  { value: "outros", label: "Outro" },
 ];
+const GENDERS = toOptions(["Macho", "Fêmea"]);
+const SIZES = toOptions(["Pequeno", "Médio", "Grande"]);
+const ACTIVITY_LEVELS = [
+  { value: "Baixo", label: "Baixo, calmo" },
+  { value: "Médio", label: "Médio" },
+  { value: "Alto", label: "Alto, cheio de energia" },
+];
+
+const MAX_AGE = 30;
+
+// Campos com regra, na ordem em que aparecem na página: o primeiro com erro
+// recebe o foco. Cada um devolve o texto do erro ou "".
+const RULES = {
+  images: (pet) => (pet.images.length ? "" : "Adicione pelo menos uma foto."),
+  type: (pet) => (pet.type ? "" : "Escolha uma opção."),
+  name: (pet) => (pet.name.trim() ? "" : "Escreva o nome do pet."),
+  gender: (pet) => (pet.gender ? "" : "Escolha uma opção."),
+  age: (pet) =>
+    /^\d+$/.test(pet.age) && Number(pet.age) <= MAX_AGE
+      ? ""
+      : `Escreva a idade, de 0 a ${MAX_AGE}.`,
+  location: (pet) => (pet.location ? "" : "Escolha a cidade na lista."),
+  size: (pet) => (pet.size ? "" : "Escolha uma opção."),
+  activityLevel: (pet) => (pet.activityLevel ? "" : "Escolha uma opção."),
+  description: (pet) =>
+    pet.description.trim() ? "" : "Escreva uma descrição.",
+  adoptionFee: (pet) =>
+    Number(pet.adoptionFee) >= 0 ? "" : "A taxa não pode ser negativa.",
+};
 
 // Converte um pet do Convex para os valores do formulário.
 export function petToFormValues(pet) {
@@ -81,15 +96,88 @@ export function petToFormValues(pet) {
     isHouseTrained: pet.isHouseTrained || false,
     isCastrado: pet.isCastrado || false,
     medicalInfo: pet.medicalInfo || "",
-    adoptionFee: pet.adoptionFee?.toString() || "",
+    adoptionFee: pet.adoptionFee ? pet.adoptionFee.toString() : "",
     location: pet.location || "",
     isAvailable: pet.isAvailable ?? true,
   };
 }
 
+function FormSection({ title, hint, children }) {
+  return (
+    <section className="border-ink-100 flex flex-col gap-7 border-t pt-8">
+      <div className="flex flex-col gap-1">
+        <h2 className="font-heading text-[26px] leading-tight font-bold">
+          {title}
+        </h2>
+        {hint && <p className="text-ink-600">{hint}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function CheckboxField({ field, label, checked, onChange }) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center gap-3">
+      <input
+        type="checkbox"
+        name={field}
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="accent-primary-700 size-5 shrink-0 cursor-pointer"
+      />
+      {label}
+    </label>
+  );
+}
+
+// O card do pet como sai na busca (components/pet-tile.jsx), sem o link.
+function PetPreview({ pet }) {
+  const details = [
+    breedText(pet.breed),
+    pet.age ? `${pet.age} ${Number(pet.age) === 1 ? "ano" : "anos"}` : "idade",
+    pet.size ? `porte ${pet.size.toLowerCase()}` : "porte",
+  ];
+
+  return (
+    <aside
+      aria-label="Prévia"
+      className="hidden flex-col gap-4 self-start lg:sticky lg:top-24 lg:flex"
+    >
+      <h2 className="font-heading text-xl leading-tight font-bold">
+        Como vai aparecer na busca
+      </h2>
+      <div className="bg-background-100 relative aspect-square overflow-hidden rounded-[10px]">
+        {pet.images[0] ? (
+          <Image
+            src={pet.images[0]}
+            alt="Primeira foto do pet"
+            fill
+            sizes="300px"
+            className="object-cover"
+          />
+        ) : (
+          <div className="text-ink-600 flex size-full flex-col items-center justify-center gap-2">
+            <PawPrint className="size-14 text-neutral-300" aria-hidden="true" />
+            A primeira foto aparece aqui
+          </div>
+        )}
+      </div>
+      <div className="text-ink-600 flex flex-col gap-0.5 break-words">
+        <p className="font-heading text-ink-900 text-[22px] leading-snug font-bold">
+          {displayName(pet.name.trim()) || "Nome do pet"}
+        </p>
+        <p>{details.join(", ")}</p>
+        <p>{pet.location || "Cidade"}</p>
+      </div>
+    </aside>
+  );
+}
+
 /**
  * Formulário de pet usado para adicionar e para editar.
  *
+ * - header: título da página, no topo da coluna do formulário
  * - initialValues: valores iniciais (use petToFormValues(pet) na edição)
  * - onSubmit(dados): salva; recebe os campos já convertidos (idade e taxa como
  *   número). Se lançar erro, o formulário mostra a explicação do servidor
@@ -99,6 +187,7 @@ export function petToFormValues(pet) {
  * - onDelete: se informado, mostra o botão de excluir
  */
 export default function PetForm({
+  header,
   initialValues,
   onSubmit,
   submitLabel,
@@ -110,29 +199,45 @@ export default function PetForm({
 }) {
   const [petData, setPetData] = useState({ ...EMPTY_PET, ...initialValues });
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const remainingImages = MAX_IMAGES - petData.images.length;
+  const [isUploading, setIsUploading] = useState(false);
+  const [showErrors, setShowErrors] = useState(false);
 
-  const handleChange = (field, value) => {
+  const setField = (field, value) =>
     setPetData((prev) => ({ ...prev, [field]: value }));
-  };
+
+  const errorOf = (field) => (showErrors ? RULES[field](petData) : "");
+  const firstError = Object.keys(RULES).find((field) => RULES[field](petData));
+
+  // value, onChange e erro de cada campo
+  const bind = (field) => ({
+    field,
+    value: petData[field],
+    onChange: (value) => setField(field, value),
+    error: RULES[field] && errorOf(field),
+  });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
 
-    if (REQUIRED_FIELDS.some((field) => !petData[field])) {
-      toast.error("Por favor, preencha todos os campos obrigatórios.");
+    if (isUploading) {
+      toast.warning("Espere as fotos terminarem de ser enviadas.");
       return;
     }
-    if (petData.images.length === 0) {
-      toast.error("Por favor, envie pelo menos uma imagem.");
+    if (firstError) {
+      setShowErrors(true);
+      focusField(e.currentTarget, firstError);
       return;
     }
 
+    // Taxa em branco: no cadastro, o campo não é enviado. Na edição, isso
+    // quer dizer "não mudar"; para tirar a taxa que existia, envia 0.
+    const emptyFee = initialValues?.adoptionFee ? 0 : undefined;
     const data = {
       name: petData.name,
       type: petData.type,
-      breed: petData.breed,
-      age: parseInt(petData.age),
+      breed: petData.breed.trim(),
+      age: Number(petData.age),
       size: petData.size,
       gender: petData.gender,
       description: petData.description,
@@ -145,7 +250,7 @@ export default function PetForm({
       medicalInfo: petData.medicalInfo,
       adoptionFee: petData.adoptionFee
         ? parseFloat(petData.adoptionFee)
-        : undefined,
+        : emptyFee,
       location: petData.location,
     };
     if (showAvailability) data.isAvailable = petData.isAvailable;
@@ -161,341 +266,205 @@ export default function PetForm({
     }
   };
 
+  const ending = petData.gender === "Fêmea" ? "a" : "o";
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Informações</CardTitle>
-        <CardDescription>
-          Forneça informações detalhadas sobre o animal de estimação para ajudar
-          os potenciais adotantes.
-        </CardDescription>
-      </CardHeader>
+    <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-20">
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        aria-label="Dados do pet"
+        className="flex min-w-0 flex-col gap-10"
+      >
+        {header}
 
-      <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {/* informações básicas */}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div>
-              <Label htmlFor="name">Nome *</Label>
-              <Input
-                id="name"
-                value={petData.name}
-                onChange={(e) => handleChange("name", e.target.value)}
-                maxLength={LIMITS.petName}
-                placeholder="Digite o nome do pet"
-              />
-            </div>
+        <FormSection
+          title="Fotos"
+          hint="De 1 a 5 fotos. A primeira é a que aparece na busca."
+        >
+          <PetPhotosField
+            images={petData.images}
+            onAdd={(urls) =>
+              setPetData((prev) => ({
+                ...prev,
+                images: [...prev.images, ...urls],
+              }))
+            }
+            onRemove={(url) =>
+              setPetData((prev) => ({
+                ...prev,
+                images: prev.images.filter((image) => image !== url),
+              }))
+            }
+            isUploading={isUploading}
+            onUploadingChange={setIsUploading}
+            error={errorOf("images")}
+          />
+        </FormSection>
 
-            <div>
-              <Label htmlFor="type">Tipo *</Label>
-              <Select
-                value={petData.type}
-                onValueChange={(value) => handleChange("type", value)}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Selecione o tipo de pet" />
-                </SelectTrigger>
-
-                <SelectContent>
-                  <SelectItem value="cachorro">Cachorro</SelectItem>
-                  <SelectItem value="gato">Gato</SelectItem>
-                  <SelectItem value="outros">Outros</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <div>
-              <Label htmlFor="breed">Raça *</Label>
-              <Input
-                id="breed"
-                value={petData.breed}
-                onChange={(e) => handleChange("breed", e.target.value)}
-                maxLength={LIMITS.breed}
-                placeholder="Digite a raça"
-              />
-            </div>
-
-            <div>
-              <Label htmlFor="age">Idade *</Label>
-              <Input
-                id="age"
-                type="number"
-                min="0"
-                max="30"
-                value={petData.age}
-                onChange={(e) => handleChange("age", e.target.value)}
-                placeholder="Idade em anos"
-              />
-            </div>
-
-            <div>
-              <Label htmlFor="gender">Gênero *</Label>
-              <Select
-                value={petData.gender}
-                onValueChange={(value) => handleChange("gender", value)}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Selecione o gênero" />
-                </SelectTrigger>
-
-                <SelectContent>
-                  <SelectItem value="Macho">Macho</SelectItem>
-                  <SelectItem value="Fêmea">Fêmea</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div>
-              <Label htmlFor="size">Tamanho *</Label>
-              <Select
-                value={petData.size}
-                onValueChange={(value) => handleChange("size", value)}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Selecione o tamanho" />
-                </SelectTrigger>
-
-                <SelectContent>
-                  <SelectItem value="Pequeno">Pequeno</SelectItem>
-                  <SelectItem value="Médio">Médio</SelectItem>
-                  <SelectItem value="Grande">Grande</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div>
-              <Label htmlFor="activityLevel">Nível de atividade *</Label>
-              <Select
-                value={petData.activityLevel}
-                onValueChange={(value) => handleChange("activityLevel", value)}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Selecione o nível de atividade" />
-                </SelectTrigger>
-
-                <SelectContent>
-                  <SelectItem value="Baixo">
-                    Baixo (animais calmos e relaxados)
-                  </SelectItem>
-                  <SelectItem value="Médio">
-                    Médio (animais moderadamente ativos)
-                  </SelectItem>
-                  <SelectItem value="Alto">
-                    Alto (animais de estimação muito ativos e enérgicos)
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          {/* localização */}
-          <div>
-            <Label htmlFor="location">Cidade *</Label>
-            {/* só aceita cidades da lista do IBGE ("Teresina - PI") */}
-            <CityCombobox
-              id="location"
-              value={petData.location}
-              onChange={(city) => handleChange("location", city)}
+        <FormSection title="Sobre o pet">
+          <ChoiceField
+            {...bind("type")}
+            title="Espécie"
+            options={TYPES}
+            columnsClass="sm:grid-cols-3"
+          />
+          <div className="grid items-start gap-x-5 gap-y-7 sm:grid-cols-2">
+            <InputField
+              {...bind("name")}
+              title="Nome"
+              maxLength={LIMITS.petName}
+              autoComplete="off"
+            />
+            <InputField
+              {...bind("breed")}
+              title="Raça"
+              maxLength={LIMITS.breed}
+              optional
             />
           </div>
-
-          {/* descrição */}
-          <div>
-            <Label htmlFor="description">Descrição *</Label>
-            <Textarea
-              id="description"
-              value={petData.description}
-              onChange={(e) => handleChange("description", e.target.value)}
-              maxLength={LIMITS.description}
-              placeholder="Descreva a personalidade, os hábitos e quaisquer necessidades especiais do animal de estimação..."
-              rows={4}
+          <ChoiceField
+            {...bind("gender")}
+            title="Sexo"
+            options={GENDERS}
+            columnsClass="grid-cols-2"
+          />
+          <div className="grid items-start gap-x-5 gap-y-7 sm:grid-cols-2">
+            <InputField
+              {...bind("age")}
+              title="Idade em anos"
+              type="number"
+              min="0"
+              max={MAX_AGE}
+              inputMode="numeric"
             />
+            {/* só aceita cidades da lista do IBGE ("Teresina - PI"); o próprio
+                campo mostra o erro */}
+            <InputField field="location" title="Cidade">
+              <CityCombobox
+                id="location"
+                value={petData.location}
+                onChange={(city) => setField("location", city)}
+                placeholder=""
+                showError={Boolean(errorOf("location"))}
+                inputClassName={cn(fieldClass, "h-13 px-4 shadow-none")}
+              />
+            </InputField>
           </div>
+          <ChoiceField
+            {...bind("size")}
+            title="Porte"
+            options={SIZES}
+            columnsClass="sm:grid-cols-3"
+          />
+          <ChoiceField
+            {...bind("activityLevel")}
+            title="Nível de atividade"
+            options={ACTIVITY_LEVELS}
+            columnsClass="sm:grid-cols-3"
+          />
+        </FormSection>
 
-          {/* imagens */}
-          <div>
-            <Label>
-              Imagens do animal de estimação * ({petData.images.length}/
-              {MAX_IMAGES})
-            </Label>
-            <div className="mt-2">
-              {remainingImages > 0 ? (
-                <UploadButton
-                  endpoint="petImages"
-                  // envia só as que cabem no limite, antes do upload
-                  onBeforeUploadBegin={(files) => {
-                    if (files.length > remainingImages) {
-                      toast.warning(
-                        `Máximo de ${MAX_IMAGES} fotos por pet. Só as ${remainingImages} primeiras serão enviadas.`,
-                      );
-                    }
-                    return files.slice(0, remainingImages);
-                  }}
-                  onClientUploadComplete={(res) => {
-                    const urls = res.map((file) => file.ufsUrl);
-                    setPetData((prev) => ({
-                      ...prev,
-                      images: [...prev.images, ...urls].slice(0, MAX_IMAGES),
-                    }));
-                    toast.success("Imagens carregadas com sucesso!");
-                  }}
-                  onUploadError={(error) => {
-                    toast.error("Falha no upload:", {
-                      description: error.message,
-                    });
-                  }}
-                />
-              ) : (
-                <p className="text-sm text-gray-500">
-                  Limite de {MAX_IMAGES} fotos atingido. Remova uma para enviar
-                  outra.
-                </p>
-              )}
-
-              {petData.images.length > 0 && (
-                <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">
-                  {petData.images.map((url, index) => (
-                    <div key={`${url}-${index}`} className="relative">
-                      <Image
-                        src={url}
-                        alt={`Imagem ${index + 1}`}
-                        width={200}
-                        height={200}
-                        className="h-40 w-64 rounded-lg object-cover"
-                      />
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        className="absolute top-2 right-2"
-                        aria-label={`Remover imagem ${index + 1}`}
-                        onClick={() =>
-                          handleChange(
-                            "images",
-                            petData.images.filter((_, i) => i !== index),
-                          )
-                        }
-                      >
-                        <X className="size-5" />
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* disponibilidade (só na edição) */}
-          {showAvailability && (
-            <div>
-              <Label className="text-base font-medium">Disponibilidade</Label>
-              <div className="mt-3 flex items-start space-x-2">
-                <Checkbox
-                  id="isAvailable"
-                  checked={petData.isAvailable}
-                  onCheckedChange={(checked) =>
-                    handleChange("isAvailable", checked)
-                  }
-                />
-                <div className="grid gap-1">
-                  <Label htmlFor="isAvailable">Disponível para adoção</Label>
-                  <p className="text-sm text-gray-500">
-                    Desmarque quando o pet já tiver sido adotado. Ele deixa de
-                    aparecer nas buscas e não recebe novas solicitações.
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* características */}
-          <div>
-            <Label className="text-base font-medium">Características</Label>
-            <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-4">
+        <FormSection title="Comportamento e saúde">
+          <fieldset className="min-w-0">
+            <legend className={`${legendClass} mb-1`}>
+              Marque o que se aplica
+            </legend>
+            <div className="grid gap-x-5 sm:grid-cols-2">
               {[
                 ["goodWithKids", "Sociável com crianças"],
                 ["goodWithPets", "Sociável com animais"],
-                ["isHouseTrained", "Adestrado"],
-                ["isCastrado", "Castrado"],
+                ["isHouseTrained", `Adestrad${ending}`],
+                ["isCastrado", `Castrad${ending}`],
               ].map(([field, label]) => (
-                <div key={field} className="flex items-center space-x-2">
-                  <Checkbox
-                    id={field}
-                    checked={petData[field]}
-                    onCheckedChange={(checked) => handleChange(field, checked)}
-                  />
-                  <Label htmlFor={field}>{label}</Label>
-                </div>
+                <CheckboxField
+                  key={field}
+                  field={field}
+                  label={label}
+                  checked={petData[field]}
+                  onChange={(checked) => setField(field, checked)}
+                />
               ))}
             </div>
-          </div>
+          </fieldset>
+          <TextAreaField
+            {...bind("description")}
+            title="Descrição"
+            hint="Personalidade, rotina, do que gosta e do que tem medo."
+            maxLength={LIMITS.description}
+          />
+          <TextAreaField
+            {...bind("medicalInfo")}
+            title="Saúde"
+            hint="Vacinas, doenças, remédios ou cuidados especiais."
+            maxLength={LIMITS.medicalInfo}
+            optional
+          />
+          <InputField
+            {...bind("adoptionFee")}
+            title="Taxa de adoção"
+            type="number"
+            min="0"
+            step="0.01"
+            inputMode="decimal"
+            prefix="R$"
+            optional
+          />
+        </FormSection>
 
-          {/* informações opcionais */}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {showAvailability && (
+          <FormSection title="Disponibilidade">
             <div>
-              <Label htmlFor="adoptionFee">Taxa de adoção (opcional)</Label>
-              <Input
-                id="adoptionFee"
-                type="number"
-                min="0"
-                step="0.01"
-                value={petData.adoptionFee}
-                onChange={(e) => handleChange("adoptionFee", e.target.value)}
-                placeholder="Digite a taxa de adoção"
-                className="w-full"
+              <CheckboxField
+                field="isAvailable"
+                label="Disponível para adoção"
+                checked={petData.isAvailable}
+                onChange={(checked) => setField("isAvailable", checked)}
               />
+              <p className="text-ink-600">
+                Desmarque quando o pet já tiver sido adotado. Ele deixa de
+                aparecer nas buscas e não recebe novas solicitações.
+              </p>
             </div>
-          </div>
+          </FormSection>
+        )}
 
-          <div>
-            <Label htmlFor="medicalInfo">Informações médicas (opcional)</Label>
-            <Textarea
-              id="medicalInfo"
-              value={petData.medicalInfo}
-              onChange={(e) => handleChange("medicalInfo", e.target.value)}
-              maxLength={LIMITS.medicalInfo}
-              placeholder="Quaisquer condições médicas, vacinas ou necessidades especiais de cuidados..."
-              rows={3}
-            />
-          </div>
-
-          {/* botões */}
-          <div
-            className={`mt-6 flex ${onDelete ? "justify-between" : "justify-end"}`}
+        <div className="flex flex-col gap-3">
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className={cn(buttonClass, "w-full disabled:opacity-60")}
           >
-            {onDelete && (
-              <Button type="button" onClick={onDelete}>
-                <X className="mr-2 size-4" />
-                Deletar pet
-              </Button>
+            {isSubmitting ? submittingLabel : submitLabel}
+          </button>
+          <p role="alert" className={errorClass}>
+            {showErrors &&
+              firstError &&
+              "Falta preencher os campos marcados acima."}
+          </p>
+          <div
+            className={cn(
+              "flex flex-wrap gap-x-7",
+              onDelete ? "justify-between" : "justify-center",
             )}
-
-            <div className="flex gap-4">
-              {/* Link (e não botão) para não enviar o formulário */}
-              <Button variant="outline" asChild>
-                <Link href={cancelHref}>Cancelar</Link>
-              </Button>
-              <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? (
-                  <>
-                    <div className="mr-2 size-4 animate-spin rounded-full border-b-2 border-white"></div>
-                    {submittingLabel}
-                  </>
-                ) : (
-                  <>
-                    <Save className="mr-2 size-4" />
-                    {submitLabel}
-                  </>
-                )}
-              </Button>
-            </div>
+          >
+            <Link href={cancelHref} className={textLinkClass}>
+              Cancelar
+            </Link>
+            {onDelete && (
+              <button
+                type="button"
+                onClick={onDelete}
+                className={`${textLinkClass} hover:text-ink-900 text-red-700`}
+              >
+                Excluir pet
+              </button>
+            )}
           </div>
-        </form>
-      </CardContent>
-    </Card>
+        </div>
+      </form>
+
+      <PetPreview pet={petData} />
+    </div>
   );
 }
