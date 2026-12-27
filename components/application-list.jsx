@@ -1,34 +1,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { PawPrint } from "lucide-react";
-import { APPLICATION_STATUS } from "./application-status-badge";
+import ApplicationStatusLabel from "./application-status-label";
 import { buttonClass, textLinkClass } from "@/lib/styles";
 import { cn } from "@/lib/utils";
 
 const linkClass = `${textLinkClass} text-primary-700 hover:text-ink-900 shrink-0`;
 
-const STATUS_COLORS = {
-  pendente: "bg-amber-100 text-amber-900",
-  aprovada: "bg-secondary-200 text-secondary-900",
-  concluida: "bg-ink-900 text-white",
-  rejeitada: "bg-primary-200 text-primary-900",
-};
-
 const formatDate = (timestamp) =>
   new Date(timestamp).toLocaleDateString("pt-BR");
-
-function StatusLabel({ status }) {
-  return (
-    <span
-      className={cn(
-        "rounded-md px-2.5 py-0.5 text-sm font-semibold whitespace-nowrap",
-        STATUS_COLORS[status] ?? "bg-ink-100 text-ink-900",
-      )}
-    >
-      {APPLICATION_STATUS[status]?.label ?? status}
-    </span>
-  );
-}
 
 function PetPhoto({ pet, className }) {
   return (
@@ -97,7 +77,7 @@ export function SentApplications({ applications }) {
                 <h2 className="font-heading min-w-0 text-[22px] leading-snug font-bold break-words first-letter:uppercase">
                   {application.pet?.name ?? "Pet removido"}
                 </h2>
-                <StatusLabel status={application.status} />
+                <ApplicationStatusLabel status={application.status} />
               </div>
               <p className="line-clamp-3 max-w-[560px] break-words">
                 {sentText(application)}
@@ -167,7 +147,7 @@ function ReceivedItem({ application, hasApproved }) {
       <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-auto">
         <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
           <h3 className="min-w-0 text-lg font-semibold break-words">{name}</h3>
-          <StatusLabel status={status} />
+          <ApplicationStatusLabel status={status} />
         </div>
         <p className="line-clamp-2 max-w-[640px] break-words">
           {onHold

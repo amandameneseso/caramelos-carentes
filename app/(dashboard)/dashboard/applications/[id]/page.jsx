@@ -1,31 +1,60 @@
 "use client";
 
 import { useQuery } from "convex/react";
-import { useParams, useRouter } from "next/navigation";
-import { api } from "@/convex/_generated/api";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { ArrowLeft, PawPrint, User } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, User, Mail, Phone, MapPin, PawPrint } from "lucide-react";
-import LoadingSpinner from "@/components/loading-spinner";
-import ApplicationStatusBadge from "@/components/application-status-badge";
+import { useParams } from "next/navigation";
+import { figtree } from "@/app/fonts";
+import ApplicationStatusLabel from "@/components/application-status-label";
 import ApplicationStatusPanel from "@/components/application-status-panel";
+import LoadingSpinner from "@/components/loading-spinner";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { api } from "@/convex/_generated/api";
+import { APPLICATION_QUESTIONS, answerText } from "@/lib/application-questions";
+import { buttonClass, textLinkClass } from "@/lib/styles";
+import { cn } from "@/lib/utils";
+
+const pageClass = `${figtree.className} text-ink-900 min-h-[calc(100vh-76px)] bg-white`;
+const wrapClass = "mx-auto max-w-[1120px] px-5 pt-4 pb-20 md:px-8";
+const titleClass =
+  "font-heading text-[clamp(32px,3.6vw,44px)] leading-[1.08] font-bold tracking-[-0.02em] text-balance break-words";
+const sectionTitleClass = "font-heading leading-tight font-bold";
+const linkClass = `${textLinkClass} text-primary-700 hover:text-ink-900 self-start`;
+
+// só a primeira letra maiúscula, como na página do pet
+const displayName = (name) => name.charAt(0).toUpperCase() + name.slice(1);
+
+function TextAnswer({ title, children }) {
+  return (
+    <section className="flex flex-col gap-1.5">
+      <h2 className={`${sectionTitleClass} text-[22px]`}>{title}</h2>
+      <p className="max-w-[600px] text-[17px] leading-relaxed break-words whitespace-pre-line">
+        {children}
+      </p>
+    </section>
+  );
+}
+
+function Unavailable({ message }) {
+  return (
+    <div className={pageClass}>
+      <div className={`${wrapClass} flex flex-col items-start gap-4 pt-16`}>
+        <h1 className={titleClass}>Solicitação indisponível</h1>
+        <p className="text-lg">{message}</p>
+        <Link href="/dashboard/applications" className={`${buttonClass} mt-2`}>
+          Ver minhas solicitações
+        </Link>
+      </div>
+    </div>
+  );
+}
 
 export default function ApplicationDetailsPage() {
   const { id } = useParams();
-  const router = useRouter();
 
   const currentUser = useQuery(api.users.getCurrentUser);
-  const application = useQuery(api.applications.getApplicationById, { id: id });
+  const application = useQuery(api.applications.getApplicationById, { id });
   const pet = useQuery(
     api.pets.getPetById,
     application?.petId ? { id: application.petId } : "skip",
@@ -47,6 +76,7 @@ export default function ApplicationDetailsPage() {
     api.applications.getApplicantContact,
     application ? { id: application._id } : "skip",
   );
+
   // undefined = ainda carregando; null = não existe (ou não é sua)
   if (
     currentUser === undefined ||
@@ -56,286 +86,173 @@ export default function ApplicationDetailsPage() {
     return <LoadingSpinner />;
   }
 
-  if (!currentUser || !application || !pet || !person) {
-    const message = !application
-      ? "Esta solicitação não existe mais ou você não tem acesso a ela."
-      : !pet
-        ? "O pet desta solicitação foi removido do site."
-        : "O usuário desta solicitação não existe mais.";
+  if (!currentUser || !application) {
     return (
-      <div className="mx-auto max-w-xl p-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Solicitação indisponível</CardTitle>
-            <CardDescription>{message}</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
-            <Button variant="outline" asChild>
-              <Link href="/dashboard/notifications">
-                <ArrowLeft className="mr-2 size-4" />
-                Voltar às notificações
-              </Link>
-            </Button>
-            <Button asChild>
-              <Link href="/dashboard/applications">
-                Ver minhas solicitações
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
+      <Unavailable message="Esta solicitação não existe mais ou você não tem acesso a ela." />
+    );
+  }
+  if (!pet) {
+    return (
+      <Unavailable message="O pet desta solicitação foi removido do site." />
+    );
+  }
+  if (!person) {
+    return (
+      <Unavailable message="O usuário desta solicitação não existe mais." />
     );
   }
 
   const isOwner = application.ownerId === currentUser._id;
-
-  const experienceLabels = {
-    "first-time": "Iniciante",
-    some: "Pouca experiência",
-    experienced: "Experiente",
-    professional: "Profissional (veterinário, treinador, etc.)",
-  };
-
-  const livingSpaceLabels = {
-    apartment: "Apartamento",
-    "house-no-yard": "Casa sem quintal",
-    "house-small-yard": "Casa com quintal pequeno",
-    "house-large-yard": "Casa com quintal grande",
-    farm: "Propriedade rural",
-  };
-
-  const otherPetsLabels = {
-    none: "Nenhum outro animal",
-    dogs: "Cachorro(s)",
-    cats: "Gato(s)",
-    both: "Cachorro(s) e gato(s)",
-    other: "Outros animais",
-  };
+  const { applicationData: answers, status, createdAt } = application;
+  // espaço fixo: o artigo não fica sozinho no fim da linha
+  const petName = `${pet.gender === "Fêmea" ? "a" : "o"}\u00a0${displayName(pet.name)}`;
+  const date = new Date(createdAt).toLocaleDateString("pt-BR");
 
   return (
-    <div className="mx-auto max-w-6xl p-6">
-      <div className="mb-8">
-        <Button variant="ghost" onClick={() => router.back()} className="mb-4">
-          <ArrowLeft className="mr-2 size-4" />
-          Voltar
-        </Button>
+    <div className={pageClass}>
+      <div className={wrapClass}>
+        <Link
+          href={`/dashboard/applications${isOwner ? "?tab=received" : ""}`}
+          className={`${linkClass} gap-1.5`}
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          Voltar para Solicitações
+        </Link>
 
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="mb-2 text-3xl font-bold text-gray-900">
-              Solicitação de adoção
-            </h1>
-            <p>Solicitação para o(a) {pet.name}</p>
+        <div className="mt-4 mb-10 flex flex-col items-start gap-3">
+          <h1 className={titleClass}>
+            {isOwner
+              ? `${person.name} quer adotar ${petName}`
+              : `Sua solicitação para adotar ${petName}`}
+          </h1>
+          <div
+            aria-live="polite"
+            className="flex flex-wrap items-center gap-x-3.5 gap-y-2"
+          >
+            <ApplicationStatusLabel status={status} />
+            <span className="text-ink-600">
+              {isOwner ? "Recebida" : "Enviada"} em {date}
+            </span>
+          </div>
+        </div>
+
+        {/* No celular, o doador lê as respostas antes de decidir; o adotante
+            vê primeiro a situação. No computador, o quadro fica ao lado. */}
+        <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-18 lg:gap-y-8">
+          <div className="flex min-w-0 flex-col gap-9 lg:row-span-2">
+            <TextAnswer
+              title={
+                isOwner ? "Por que quer adotar" : "Por que você quer adotar"
+              }
+            >
+              {answers.reason}
+            </TextAnswer>
+
+            <dl className="border-ink-100 border-t">
+              {APPLICATION_QUESTIONS.map((question) => (
+                <div
+                  key={question.field}
+                  className="border-ink-100 flex flex-wrap justify-between gap-x-6 gap-y-0.5 border-b py-3"
+                >
+                  <dt className="text-ink-600">{question.shortTitle}</dt>
+                  <dd className="font-semibold">
+                    {answerText(question, answers[question.field])}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+
+            {answers.references && (
+              <TextAnswer title="Referências">{answers.references}</TextAnswer>
+            )}
+            {answers.additionalInfo && (
+              <TextAnswer title="Mais informações">
+                {answers.additionalInfo}
+              </TextAnswer>
+            )}
           </div>
 
-          <ApplicationStatusBadge status={application.status} />
-        </div>
-      </div>
+          <section
+            aria-label="Situação da solicitação"
+            className={cn(
+              "bg-secondary-100 min-w-0 rounded-[10px] p-6",
+              !isOwner && "max-lg:order-first",
+            )}
+          >
+            <ApplicationStatusPanel
+              application={application}
+              pet={pet}
+              isOwner={isOwner}
+              contact={applicantContact}
+            />
+          </section>
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>Informações do pet</CardTitle>
-            </CardHeader>
-
-            <CardContent>
+          <div className="flex min-w-0 flex-col gap-8">
+            <section className="flex flex-col gap-3">
+              <h2 className={`${sectionTitleClass} text-xl`}>
+                {isOwner ? "Quem quer adotar" : "Quem está doando"}
+              </h2>
+              <div className="flex items-center gap-3.5">
+                <Avatar className="size-14">
+                  <AvatarImage
+                    src={person.profileImage}
+                    alt=""
+                    className="object-cover"
+                  />
+                  <AvatarFallback className="bg-primary-200">
+                    <User className="size-6" aria-hidden="true" />
+                  </AvatarFallback>
+                </Avatar>
+                <div className="min-w-0">
+                  <p className="text-[17px] font-semibold break-words">
+                    {person.name}
+                  </p>
+                  <p className="text-ink-600">{person.location}</p>
+                </div>
+              </div>
+              {person.bio && <p className="break-words">{person.bio}</p>}
               <Link
-                href={`/dashboard/pets/${pet._id}`}
-                className="flex items-center space-x-4"
+                href={`/dashboard/users/${person._id}`}
+                className={linkClass}
               >
-                <div className="relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-100">
+                Ver perfil
+              </Link>
+            </section>
+
+            <section className="flex flex-col gap-3">
+              <h2 className={`${sectionTitleClass} text-xl`}>O pet</h2>
+              <div className="flex items-center gap-3.5">
+                <div className="bg-background-100 relative flex size-18 shrink-0 items-center justify-center overflow-hidden rounded-[10px]">
                   {pet.images?.[0] ? (
                     <Image
                       src={pet.images[0]}
-                      alt={pet.name}
+                      alt=""
                       fill
-                      sizes="80px"
+                      sizes="72px"
                       className="object-cover"
                     />
                   ) : (
-                    <PawPrint className="size-8 text-gray-400" />
+                    <PawPrint
+                      className="size-8 text-neutral-300"
+                      aria-hidden="true"
+                    />
                   )}
                 </div>
-
-                <div>
-                  <h3 className="text-lg font-semibold">{pet.name}</h3>
-                  <p>
-                    {pet.breed} &middot; {pet.type}
+                <div className="min-w-0">
+                  <p className="text-[17px] font-semibold break-words">
+                    {displayName(pet.name)}
                   </p>
-                  <p className="text-sm text-gray-500">
-                    {pet.age} ano(s) &middot; {pet.location}
+                  <p className="text-ink-600 first-letter:uppercase">
+                    {pet.breed}, {pet.age} {pet.age === 1 ? "ano" : "anos"}
                   </p>
-                </div>
-              </Link>
-            </CardContent>
-          </Card>
-
-          {/* Application data */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Detalhes da solicitação</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <h4 className="mb-2 font-medium text-gray-900">
-                  Experiência com pets
-                </h4>
-                <p className="text-gray-700">
-                  {experienceLabels[application.applicationData.experience]}
-                </p>
-              </div>
-
-              <Separator />
-
-              <div>
-                <h4 className="mb-2 font-medium text-gray-900">
-                  Espaço habitacional
-                </h4>
-                <p className="text-gray-700">
-                  {livingSpaceLabels[application.applicationData.livingSpace]}
-                </p>
-              </div>
-
-              <Separator />
-
-              <div>
-                <h4 className="mb-2 font-medium text-gray-900">
-                  Outros bichinhos na casa
-                </h4>
-                <p className="text-gray-700">
-                  {otherPetsLabels[application.applicationData.otherPets]}
-                </p>
-              </div>
-
-              <Separator />
-
-              <div>
-                <h4 className="mb-2 font-medium text-gray-900">
-                  Motivo da adoção
-                </h4>
-                <p className="text-gray-700">
-                  {application.applicationData.reason}
-                </p>
-              </div>
-
-              {application.applicationData.references && (
-                <>
-                  <Separator />
-
-                  <div>
-                    <h4 className="mb-2 font-medium text-gray-900">
-                      Referências
-                    </h4>
-                    <p className="text-gray-700">
-                      {application.applicationData.references}
-                    </p>
-                  </div>
-                </>
-              )}
-
-              {application.applicationData.additionalInfo && (
-                <>
-                  <Separator />
-
-                  <div>
-                    <h4 className="mb-2 font-medium text-gray-900">
-                      Informações adicionais
-                    </h4>
-                    <p className="text-gray-700">
-                      {application.applicationData.additionalInfo}
-                    </p>
-                  </div>
-                </>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-
-        <div className="space-y-6">
-          {/* Applicant info */}
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                {!isOwner
-                  ? "Doador"
-                  : applicantContact
-                    ? "Dados do adotante"
-                    : "Informações do solicitante"}
-              </CardTitle>
-            </CardHeader>
-
-            <CardContent className="space-y-4">
-              <div className="flex items-center space-x-3">
-                <Avatar className="size-12">
-                  <AvatarImage
-                    src={person.profileImage}
-                    className="object-cover"
-                  />
-                  <AvatarFallback>
-                    <User className="size-6" />
-                  </AvatarFallback>
-                </Avatar>
-
-                <div>
-                  <p className="font-medium">{person.name}</p>
-                  <p className="text-sm">{person.location}</p>
+                  <p className="text-ink-600">{pet.location}</p>
                 </div>
               </div>
-
-              {person.bio && (
-                <p className="text-sm text-gray-700">{person.bio}</p>
-              )}
-
-              <div className="space-y-2 text-gray-600">
-                {/* contato: só para o doador, depois de aprovar */}
-                {applicantContact ? (
-                  <>
-                    <p className="text-sm font-medium text-green-700">
-                      Entre em contato com o adotante:
-                    </p>
-                    <div className="flex items-center space-x-2 text-sm">
-                      <Mail className="size-4" />
-                      <span>{applicantContact.email}</span>
-                    </div>
-                    {applicantContact.phone && (
-                      <div className="flex items-center space-x-2 text-sm">
-                        <Phone className="size-4" />
-                        <span>{applicantContact.phone}</span>
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  isOwner &&
-                  application.status === "pendente" && (
-                    <p className="text-sm">
-                      O e-mail e o telefone aparecem aqui depois que você
-                      aprovar a solicitação.
-                    </p>
-                  )
-                )}
-
-                {person.location && (
-                  <div className="flex items-center space-x-2 text-sm">
-                    <MapPin className="size-4" />
-                    <span>{person.location}</span>
-                  </div>
-                )}
-              </div>
-
-              <Link href={`/dashboard/users/${person._id}`}>
-                <Button variant="outline" className="w-full">
-                  Ver perfil
-                </Button>
+              <Link href={`/dashboard/pets/${pet._id}`} className={linkClass}>
+                Ver página do pet
               </Link>
-            </CardContent>
-          </Card>
-
-          <ApplicationStatusPanel
-            application={application}
-            pet={pet}
-            isOwner={isOwner}
-          />
+            </section>
+          </div>
         </div>
       </div>
     </div>

@@ -12,6 +12,7 @@ import { figtree } from "@/app/fonts";
 import LoadingSpinner from "@/components/loading-spinner";
 import { api } from "@/convex/_generated/api";
 import { LIMITS } from "@/convex/lib/limits";
+import { APPLICATION_QUESTIONS } from "@/lib/application-questions";
 import { buttonClass, textLinkClass } from "@/lib/styles";
 import { cn } from "@/lib/utils";
 
@@ -22,43 +23,10 @@ const titleClass =
 const linkClass = `${textLinkClass} text-primary-700 hover:text-ink-900`;
 const errorClass = "font-semibold text-red-700";
 
-// Os valores são os aceitos pelo servidor (convex/lib/validators.js).
-const QUESTIONS = [
-  {
-    field: "experience",
-    title: "Qual é a sua experiência com bichinhos?",
-    options: [
-      { value: "first-time", label: "É a primeira vez" },
-      { value: "some", label: "Pouca experiência" },
-      { value: "experienced", label: "Muita experiência" },
-      { value: "professional", label: "Sou profissional da área" },
-    ],
-  },
-  {
-    field: "livingSpace",
-    title: "Como é a sua casa?",
-    options: [
-      { value: "apartment", label: "Apartamento" },
-      { value: "house-no-yard", label: "Casa sem quintal" },
-      { value: "house-small-yard", label: "Casa com quintal pequeno" },
-      { value: "house-large-yard", label: "Casa com quintal grande" },
-      { value: "farm", label: "Propriedade rural" },
-    ],
-  },
-  {
-    field: "otherPets",
-    title: "Já tem outros bichinhos em casa?",
-    options: [
-      { value: "none", label: "Nenhum" },
-      { value: "dogs", label: "Cachorros" },
-      { value: "cats", label: "Gatos" },
-      { value: "both", label: "Cachorros e gatos" },
-      { value: "other", label: "Outros animais" },
-    ],
-  },
+const REQUIRED_FIELDS = [
+  ...APPLICATION_QUESTIONS.map(({ field }) => field),
+  "reason",
 ];
-
-const REQUIRED_FIELDS = [...QUESTIONS.map(({ field }) => field), "reason"];
 
 // só a primeira letra maiúscula, como na página do pet
 const displayName = (name) => name.charAt(0).toUpperCase() + name.slice(1);
@@ -411,7 +379,7 @@ export default function AdoptPage() {
               </p>
             </div>
 
-            {QUESTIONS.map((question) => (
+            {APPLICATION_QUESTIONS.map((question) => (
               <ChoiceQuestion
                 key={question.field}
                 question={question}
