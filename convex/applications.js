@@ -139,6 +139,21 @@ async function withPetSummary(ctx, applications) {
   );
 }
 
+// Junta o nome de quem enviou a cada solicitação recebida (null se a conta
+// foi excluída). Só o nome: o contato continua restrito às aprovadas
+// (getApplicantContact).
+async function withApplicantName(ctx, applications) {
+  return await Promise.all(
+    applications.map(async (application) => {
+      const applicant = await ctx.db.get(application.applicantId);
+      return {
+        ...application,
+        applicant: applicant ? { name: applicant.name } : null,
+      };
+    }),
+  );
+}
+
 // Solicitações enviadas pelo usuário logado, mais recentes primeiro.
 export const getApplicationsByApplicant = query({
   args: {},
@@ -167,7 +182,10 @@ export const getApplicationsByOwner = query({
       .withIndex("by_owner", (q) => q.eq("ownerId", user._id))
       .order("desc")
       .collect();
-    return await withPetSummary(ctx, applications);
+    return await withApplicantName(
+      ctx,
+      await withPetSummary(ctx, applications),
+    );
   },
 });
 

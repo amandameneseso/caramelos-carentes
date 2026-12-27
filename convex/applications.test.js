@@ -467,6 +467,18 @@ describe("leitura das solicitações", () => {
     expect(received.pet).toBeNull();
   });
 
+  test("recebidas trazem só o nome de quem enviou, sem o contato", async () => {
+    const { t, ana, bia, petId } = await seed();
+    await apply(bia, petId);
+
+    const { name } = await t.run((ctx) => ctx.db.get(bia.id));
+    const [received] = await ana.as.query(
+      api.applications.getApplicationsByOwner,
+      {},
+    );
+    expect(received.applicant).toEqual({ name });
+  });
+
   test("listas de enviadas e recebidas são do usuário logado", async () => {
     const { ana, bia, petId } = await seed();
     await apply(bia, petId);
