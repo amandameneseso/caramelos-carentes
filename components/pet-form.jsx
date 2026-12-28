@@ -18,6 +18,12 @@ import {
 } from "./form-fields";
 import PetPhotosField from "./pet-photos-field";
 import { LIMITS } from "@/convex/lib/limits";
+import {
+  ACTIVITY_LEVELS,
+  PET_GENDERS,
+  PET_SIZES,
+  PET_TYPES,
+} from "@/lib/pet-options";
 import { buttonClass, textLinkClass } from "@/lib/styles";
 import { breedText, cn, displayName } from "@/lib/utils";
 
@@ -40,22 +46,6 @@ const EMPTY_PET = {
   location: "",
   isAvailable: true,
 };
-
-const toOptions = (values) => values.map((value) => ({ value, label: value }));
-
-// valores aceitos pelo servidor (convex/lib/validators.js)
-const TYPES = [
-  { value: "cachorro", label: "Cachorro" },
-  { value: "gato", label: "Gato" },
-  { value: "outros", label: "Outro" },
-];
-const GENDERS = toOptions(["Macho", "Fêmea"]);
-const SIZES = toOptions(["Pequeno", "Médio", "Grande"]);
-const ACTIVITY_LEVELS = [
-  { value: "Baixo", label: "Baixo, calmo" },
-  { value: "Médio", label: "Médio" },
-  { value: "Alto", label: "Alto, cheio de energia" },
-];
 
 const MAX_AGE = 30;
 
@@ -306,7 +296,7 @@ export default function PetForm({
           <ChoiceField
             {...bind("type")}
             title="Espécie"
-            options={TYPES}
+            options={PET_TYPES}
             columnsClass="sm:grid-cols-3"
           />
           <div className="grid items-start gap-x-5 gap-y-7 sm:grid-cols-2">
@@ -326,7 +316,7 @@ export default function PetForm({
           <ChoiceField
             {...bind("gender")}
             title="Sexo"
-            options={GENDERS}
+            options={PET_GENDERS}
             columnsClass="grid-cols-2"
           />
           <div className="grid items-start gap-x-5 gap-y-7 sm:grid-cols-2">
@@ -354,7 +344,7 @@ export default function PetForm({
           <ChoiceField
             {...bind("size")}
             title="Porte"
-            options={SIZES}
+            options={PET_SIZES}
             columnsClass="sm:grid-cols-3"
           />
           <ChoiceField

@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
-// Campos dos formulários do design novo (solicitação de adoção e cadastro de
-// pet). Cada um mostra o próprio erro embaixo; error é o texto, ou "" / false
+// Campos dos formulários do design novo (solicitação de adoção, cadastro de
+// pet e Configurações). Cada um mostra o próprio erro embaixo; error é o texto, ou "" / false
 // quando está tudo certo.
 export const errorClass = "font-semibold text-red-700";
 export const fieldClass =
@@ -21,8 +21,9 @@ function FieldLabel({ field, title, optional }) {
   );
 }
 
-// Perguntas de escolha única, com todas as opções à vista.
-// options: [{ value, label }]
+// Perguntas com todas as opções à vista. options: [{ value, label }].
+// Com multiple, dá para marcar várias: value e o valor de onChange são listas,
+// na ordem das opções.
 export function ChoiceField({
   field,
   title,
@@ -30,9 +31,22 @@ export function ChoiceField({
   value,
   onChange,
   error,
+  multiple = false,
   columnsClass = "sm:grid-cols-2",
 }) {
   const errorId = `${field}-erro`;
+  const isChecked = (option) =>
+    multiple ? value.includes(option) : value === option;
+  const select = (option) => {
+    if (!multiple) return onChange(option);
+    onChange(
+      options
+        .map((item) => item.value)
+        .filter((item) =>
+          item === option ? !isChecked(item) : isChecked(item),
+        ),
+    );
+  };
 
   return (
     <fieldset
@@ -46,17 +60,17 @@ export function ChoiceField({
             key={option.value}
             className={cn(
               "flex min-h-13 cursor-pointer items-center gap-3 rounded-[10px] border px-4 py-2 leading-snug transition-colors",
-              value === option.value
+              isChecked(option.value)
                 ? "border-ink-900 bg-primary-100 font-semibold"
                 : "border-ink-300 hover:border-ink-900",
             )}
           >
             <input
-              type="radio"
+              type={multiple ? "checkbox" : "radio"}
               name={field}
               value={option.value}
-              checked={value === option.value}
-              onChange={() => onChange(option.value)}
+              checked={isChecked(option.value)}
+              onChange={() => select(option.value)}
               className="accent-primary-700 size-5 shrink-0 cursor-pointer"
             />
             {option.label}
@@ -89,9 +103,11 @@ export function TextAreaField({
   return (
     <div>
       <FieldLabel field={field} title={title} optional={optional} />
-      <p id={hintId} className="text-ink-600">
-        {hint}
-      </p>
+      {hint && (
+        <p id={hintId} className="text-ink-600">
+          {hint}
+        </p>
+      )}
       <textarea
         id={field}
         name={field}
@@ -99,7 +115,7 @@ export function TextAreaField({
         maxLength={maxLength}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        aria-describedby={joinIds(hintId, error && errorId)}
+        aria-describedby={joinIds(hint && hintId, error && errorId)}
         aria-invalid={Boolean(error)}
         className={cn(fieldClass, "mt-2.5 px-4 py-3 leading-relaxed")}
       />

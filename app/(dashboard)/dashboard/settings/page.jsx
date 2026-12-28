@@ -1,159 +1,240 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQuery } from "convex/react";
 import { useClerk, useUser } from "@clerk/nextjs";
-import { useRouter } from "next/navigation";
-import { api } from "@/convex/_generated/api";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Settings,
-  User,
-  Bell,
-  Save,
-  Trash2,
-  AlertTriangle,
-  PawPrint,
-} from "lucide-react";
-import { toast } from "sonner";
-import LoadingSpinner from "@/components/loading-spinner";
-import CityCombobox from "@/components/city-combobox";
-import { LIMITS } from "@/convex/lib/limits";
+import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { figtree } from "@/app/fonts";
+import CityCombobox from "@/components/city-combobox";
+import {
+  ChoiceField,
+  fieldClass,
+  focusField,
+  InputField,
+  TextAreaField,
+} from "@/components/form-fields";
+import LoadingSpinner from "@/components/loading-spinner";
+import { api } from "@/convex/_generated/api";
+import { LIMITS, normalizePhone } from "@/convex/lib/limits";
+import { APPLICATION_QUESTIONS } from "@/lib/application-questions";
+import {
+  ACTIVITY_LEVELS,
+  AGE_RANGES,
+  PET_SIZES,
+  PET_TYPES,
+} from "@/lib/pet-options";
+import { buttonClass, textLinkClass } from "@/lib/styles";
+import { cn } from "@/lib/utils";
+
+const sectionTitleClass = "font-heading text-[26px] leading-tight font-bold";
+
+const PROFILE_FIELDS = ["name", "phone", "location", "bio"];
+
+// preferências em que dá para marcar várias opções
+const LIST_OPTIONS = { petType: PET_TYPES, size: PET_SIZES, age: AGE_RANGES };
+
+// as mesmas perguntas da solicitação de adoção, que já vêm marcadas lá
+const HOME_QUESTIONS = ["livingSpace", "experience"].map((field) =>
+  APPLICATION_QUESTIONS.find((question) => question.field === field),
+);
+
+// "" = sem preferência (não é enviado: o servidor só aceita os da lista)
+const ACTIVITY_OPTIONS = [
+  { value: "", label: "Tanto faz" },
+  ...ACTIVITY_LEVELS,
+];
+
+// O que está salvo, no formato do formulário.
+function toFormValues(user) {
+  const preferences = user.preferences ?? {};
+  // na ordem das opções, para comparar com o que está no formulário
+  const list = (field) =>
+    LIST_OPTIONS[field]
+      .map(({ value }) => value)
+      .filter((value) => preferences[field]?.includes(value));
+
+  return {
+    name: user.name || "",
+    phone: user.phone || "",
+    location: user.location || "",
+    bio: user.bio || "",
+    petType: list("petType"),
+    size: list("size"),
+    age: list("age"),
+    activityLevel: preferences.activityLevel || "",
+    livingSpace: preferences.livingSpace || "",
+    experience: preferences.experience || "",
+  };
+}
+
+// Campos com regra, na ordem da página. Cada um devolve o texto do erro ou "".
+const RULES = {
+  name: ({ name }) => (name.trim() ? "" : "Escreva o seu nome."),
+  phone: ({ phone }) =>
+    !phone.trim() || normalizePhone(phone)
+      ? ""
+      : "Use o DDD e o número, como (86) 99999-9999.",
+};
+
+function FormSection({ title, hint, children }) {
+  return (
+    <section className="border-ink-100 flex flex-col gap-7 border-t pt-8">
+      <div className="flex flex-col gap-1">
+        <h2 className={sectionTitleClass}>{title}</h2>
+        <p className="text-ink-600">{hint}</p>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function DeleteAccount({ onDelete, isDeleting }) {
+  const [isAsking, setIsAsking] = useState(false);
+
+  return (
+    <section className="border-ink-100 flex flex-col items-start gap-3.5 border-t pt-8">
+      {isAsking ? (
+        <>
+          <h2 className={sectionTitleClass}>Excluir a sua conta?</h2>
+          <p className="max-w-[520px]">
+            O seu perfil, os seus pets, as solicitações e as notificações serão
+            apagados. Não dá para desfazer.
+          </p>
+          <div className="mt-1.5 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+            <button
+              type="button"
+              onClick={onDelete}
+              disabled={isDeleting}
+              className={cn(
+                buttonClass,
+                "bg-red-800 px-6 hover:bg-red-900 disabled:opacity-60",
+              )}
+            >
+              {isDeleting ? "Excluindo..." : "Sim, excluir minha conta"}
+            </button>
+            <button
+              type="button"
+              autoFocus // o botão que abriu a pergunta sumiu
+              onClick={() => setIsAsking(false)}
+              disabled={isDeleting}
+              className="border-ink-900 hover:bg-background-100 min-h-13 rounded-[10px] border bg-white px-6 font-semibold transition-colors disabled:opacity-60"
+            >
+              Voltar
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <h2 className={sectionTitleClass}>Excluir conta</h2>
+          <p className="max-w-[520px]">
+            Apaga o seu perfil, os seus pets, as solicitações e as notificações.
+          </p>
+          <button
+            type="button"
+            onClick={() => setIsAsking(true)}
+            className={`${textLinkClass} hover:text-ink-900 text-red-800`}
+          >
+            Excluir minha conta
+          </button>
+        </>
+      )}
+    </section>
+  );
+}
 
 export default function SettingsPage() {
   const { signOut } = useClerk();
   const { user } = useUser();
   const router = useRouter();
-  const [isLoading, setIsLoading] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [profileData, setProfileData] = useState({
-    name: "",
-    bio: "",
-    location: "",
-    phone: "",
-  });
-  const [preferences, setPreferences] = useState({
-    petType: [],
-    size: [],
-    age: [],
-    activityLevel: "",
-    livingSpace: "",
-    experience: "",
-  });
 
   const currentUser = useQuery(api.users.getCurrentUser);
   const updateUser = useMutation(api.users.updateUser);
   const deleteUser = useMutation(api.users.deleteUser);
 
-  // Preenche o formulário uma vez, quando o usuário carrega (durante a
-  // renderização, sem useEffect). Atualizações posteriores não apagam a edição.
-  const [loadedUserId, setLoadedUserId] = useState(null);
-  if (currentUser && currentUser._id !== loadedUserId) {
-    setLoadedUserId(currentUser._id);
-    setProfileData({
-      name: currentUser.name || "",
-      bio: currentUser.bio || "",
-      location: currentUser.location || "",
-      phone: currentUser.phone || "",
-    });
+  // Só o que a pessoa mudou; o resto vem sempre do que está salvo.
+  const [edits, setEdits] = useState({});
+  const [showErrors, setShowErrors] = useState(false);
+  const [cityError, setCityError] = useState(false);
+  const [discards, setDiscards] = useState(0);
+  const [justSaved, setJustSaved] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
-    if (currentUser.preferences) {
-      setPreferences({
-        petType: currentUser.preferences.petType || [],
-        size: currentUser.preferences.size || [],
-        age: currentUser.preferences.age || [],
-        activityLevel: currentUser.preferences.activityLevel || "",
-        livingSpace: currentUser.preferences.livingSpace || "",
-        experience: currentUser.preferences.experience || "",
-      });
+  if (!currentUser) return <LoadingSpinner />;
+
+  const saved = toFormValues(currentUser);
+  const values = { ...saved, ...edits };
+  const isDirty = Object.keys(edits).some(
+    (field) => JSON.stringify(edits[field]) !== JSON.stringify(saved[field]),
+  );
+
+  const setField = (field, value) => {
+    setEdits((prev) => ({ ...prev, [field]: value }));
+    setJustSaved(false);
+    if (field === "location") setCityError(false);
+  };
+
+  // value, onChange e erro de cada campo
+  const bind = (field) => ({
+    field,
+    value: values[field],
+    onChange: (value) => setField(field, value),
+    error: showErrors && RULES[field]?.(values),
+  });
+
+  const handleDiscard = () => {
+    setEdits({});
+    setShowErrors(false);
+    setCityError(false);
+    setDiscards((n) => n + 1); // limpa o texto digitado no campo de cidade
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (isSaving || !isDirty) return;
+
+    const form = e.currentTarget;
+    const firstError = Object.keys(RULES).find((field) => RULES[field](values));
+    // texto digitado sem escolher uma cidade: salvar apagaria a cidade
+    const isCityLoose =
+      !values.location && form.elements.location.value.trim() !== "";
+    if (firstError || isCityLoose) {
+      setShowErrors(true);
+      setCityError(isCityLoose);
+      focusField(form, firstError ?? "location");
+      return;
     }
-  }
 
-  const handleProfileChange = (field, value) => {
-    setProfileData((prev) => ({
-      ...prev,
-      [field]: value,
-    }));
-  };
-
-  const handlePrefenceChange = (field, value) => {
-    setPreferences((prev) => ({
-      ...prev,
-      [field]: value,
-    }));
-  };
-
-  const handleArrayPreferenceChange = (field, value, checked) => {
-    setPreferences((prev) => ({
-      ...prev,
-      [field]: checked
-        ? [...prev[field], value]
-        : prev[field].filter((item) => item !== value),
-    }));
-  };
-
-  const handleSave = async () => {
-    if (!currentUser) return;
-
-    setIsLoading(true);
+    setIsSaving(true);
     try {
-      // "" (nada escolhido) e "none" (sem preferência) não são enviados:
-      // o backend só aceita os valores da lista
-      const cleanPreferences = Object.fromEntries(
-        Object.entries(preferences).filter(
-          ([, value]) => value !== "" && value !== "none",
-        ),
-      );
-      await updateUser({
-        ...profileData,
-        preferences: cleanPreferences,
-      });
-      toast.success("Configurações salvas");
+      const profile = {};
+      const preferences = {};
+      for (const [field, value] of Object.entries(values)) {
+        if (PROFILE_FIELDS.includes(field)) profile[field] = value;
+        else if (value !== "") preferences[field] = value;
+      }
+      await updateUser({ ...profile, preferences });
+      setEdits({});
+      setShowErrors(false);
+      setJustSaved(true);
+      toast.success("Alterações salvas.");
     } catch (error) {
       console.error("Erro ao salvar as configurações", error);
-      // erros de validação (ex.: telefone inválido) vêm com a explicação
       toast.error(
         error instanceof ConvexError
           ? error.data
-          : "Não foi possível salvar as configurações. Tente novamente.",
+          : "Não foi possível salvar as alterações. Tente novamente.",
       );
     } finally {
-      setIsLoading(false);
+      setIsSaving(false);
     }
   };
 
   const handleDeleteAccount = async () => {
-    if (!currentUser || !user) return;
+    if (!user) return;
 
     setIsDeleting(true);
     // Impede o layout do dashboard de recriar o perfil enquanto a conta
@@ -175,7 +256,7 @@ export default function SettingsPage() {
     // 2. Apaga a conta de login no Clerk (isso também encerra a sessão).
     try {
       await user.delete();
-      toast.success("Conta excluída");
+      toast.success("Conta excluída.");
     } catch (error) {
       console.error("Erro ao excluir a conta no Clerk", error);
       toast.error(
@@ -188,353 +269,174 @@ export default function SettingsPage() {
     router.push("/");
   };
 
-  if (!currentUser) return <LoadingSpinner />;
+  const saveButton = (
+    <button
+      type="submit"
+      disabled={isSaving}
+      className={cn(buttonClass, "w-full px-5 disabled:opacity-60")}
+    >
+      {isSaving ? "Salvando..." : "Salvar alterações"}
+    </button>
+  );
+  const discardButton = (
+    <button
+      type="button"
+      onClick={handleDiscard}
+      disabled={isSaving}
+      className={`${textLinkClass} hover:text-ink-600 self-center disabled:opacity-60`}
+    >
+      Descartar
+    </button>
+  );
 
   return (
-    <div className="mx-auto max-w-4xl p-4 sm:p-6">
-      {/* Header */}
-      <div className="mb-6 sm:mb-8">
-        <h1 className="mb-2 text-2xl font-bold text-gray-900 sm:text-3xl">
-          Configurações
-        </h1>
-        <p>Gerencie seu perfil e preferências</p>
-      </div>
+    <div
+      className={`${figtree.className} text-ink-900 min-h-[calc(100vh-76px)] bg-white`}
+    >
+      <form onSubmit={handleSubmit} noValidate aria-label="Configurações">
+        <div className="mx-auto grid max-w-[1120px] gap-12 px-5 pt-10 pb-20 md:px-8 md:pt-12 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-20">
+          <div className="flex min-w-0 flex-col gap-10">
+            <h1 className="font-heading text-[clamp(32px,3.6vw,44px)] leading-[1.05] font-bold tracking-[-0.02em]">
+              Configurações
+            </h1>
 
-      <div className="space-y-6 sm:space-y-8">
-        {/* Informações do perfil */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center">
-              <User className="mr-2 size-5" />
-              Informações do perfil
-            </CardTitle>
-            <CardDescription>
-              Atualize suas informações pessoais e detalhes do perfil
-            </CardDescription>
-          </CardHeader>
-
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div>
-                <Label htmlFor="name" className="mb-2">
-                  Nome completo/instituição
-                </Label>
-                <Input
-                  id="name"
-                  value={profileData.name}
-                  onChange={(e) => handleProfileChange("name", e.target.value)}
-                  maxLength={LIMITS.userName}
-                  placeholder="Digite seu nome completo ou instituição"
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="phone" className="mb-2">
-                  Telefone com DDD (opcional)
-                </Label>
-                <Input
-                  id="phone"
-                  value={profileData.phone}
-                  onChange={(e) => handleProfileChange("phone", e.target.value)}
-                  placeholder="(86) 99999-9999"
+            <FormSection
+              title="Seu perfil"
+              hint="O telefone só vai para o doador quando ele aprova uma solicitação sua."
+            >
+              <InputField
+                {...bind("name")}
+                title="Nome ou instituição"
+                maxLength={LIMITS.userName}
+                autoComplete="name"
+              />
+              <div className="grid items-start gap-x-5 gap-y-7 sm:grid-cols-2">
+                <InputField
+                  {...bind("phone")}
+                  title="Telefone com DDD"
                   type="tel"
                   inputMode="tel"
+                  autoComplete="tel-national"
                   maxLength={20}
+                  optional
                 />
+                {/* o próprio campo mostra o erro */}
+                <InputField field="location" title="Cidade">
+                  <CityCombobox
+                    key={discards}
+                    id="location"
+                    value={values.location}
+                    onChange={(city) => setField("location", city)}
+                    placeholder=""
+                    showError={cityError}
+                    inputClassName={cn(fieldClass, "h-13 px-4 shadow-none")}
+                  />
+                </InputField>
               </div>
-            </div>
-
-            <div>
-              <Label htmlFor="location" className="mb-2">
-                Cidade
-              </Label>
-              <CityCombobox
-                id="location"
-                value={profileData.location}
-                onChange={(city) => handleProfileChange("location", city)}
-                placeholder="Digite e escolha sua cidade"
-              />
-            </div>
-
-            <div>
-              <Label htmlFor="bio" className="mb-2">
-                Bio (opcional)
-              </Label>
-              <Textarea
-                id="bio"
-                value={profileData.bio}
-                onChange={(e) => handleProfileChange("bio", e.target.value)}
+              <TextAreaField
+                {...bind("bio")}
+                title="Sobre você"
                 maxLength={LIMITS.bio}
-                placeholder="Conte um pouco sobre você"
-                rows={4}
+                optional
               />
-            </div>
-          </CardContent>
-        </Card>
+            </FormSection>
 
-        {/* Preferências */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center">
-              <PawPrint className="mr-2 size-5" />
-              Preferências
-            </CardTitle>
-            <CardDescription>
-              Defina suas preferências para receber melhores recomendações de
-              pets
-            </CardDescription>
-          </CardHeader>
+            <FormSection
+              title="O pet que você procura"
+              hint="Com isso, escolhemos os pets que aparecem no seu Feed. Marque quantos quiser."
+            >
+              <ChoiceField
+                {...bind("petType")}
+                title="Espécie"
+                options={PET_TYPES}
+                columnsClass="sm:grid-cols-3"
+                multiple
+              />
+              <ChoiceField
+                {...bind("size")}
+                title="Porte"
+                options={PET_SIZES}
+                columnsClass="sm:grid-cols-3"
+                multiple
+              />
+              <ChoiceField
+                {...bind("age")}
+                title="Idade"
+                options={AGE_RANGES}
+                columnsClass="sm:grid-cols-3"
+                multiple
+              />
+              <ChoiceField
+                {...bind("activityLevel")}
+                title="Nível de atividade"
+                options={ACTIVITY_OPTIONS}
+              />
+            </FormSection>
 
-          <CardContent className="space-y-6">
-            {/* tipo */}
-            <div>
-              <Label className="text-base font-medium">Tipo</Label>
-              <p className="mb-3 text-sm">Selecione uma ou mais opções</p>
+            <FormSection
+              title="Sua casa e sua experiência"
+              hint="Estas respostas já vêm marcadas quando você pede para adotar um pet."
+            >
+              {HOME_QUESTIONS.map((question) => (
+                <ChoiceField
+                  key={question.field}
+                  {...bind(question.field)}
+                  title={question.title}
+                  options={question.options}
+                />
+              ))}
+            </FormSection>
 
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-                {["cachorro", "gato", "outros"].map((type) => (
-                  <div key={type} className="flex items-center space-x-2">
-                    <Checkbox
-                      id={type}
-                      checked={preferences.petType.includes(type)}
-                      onCheckedChange={(checked) =>
-                        handleArrayPreferenceChange("petType", type, checked)
-                      }
-                    />
-                    <Label htmlFor={type} className="capitalize">
-                      {type}
-                    </Label>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <Separator />
-
-            {/* tamanho */}
-            <div>
-              <Label className="text-base font-medium">Tamanho</Label>
-              <p className="mb-3 text-sm">Selecione uma ou mais opções</p>
-
-              <div className="grid grid-cols-3 gap-3">
-                {["Pequeno", "Médio", "Grande"].map((size) => (
-                  <div key={size} className="flex items-center space-x-2">
-                    <Checkbox
-                      id={size}
-                      checked={preferences.size.includes(size)}
-                      onCheckedChange={(checked) =>
-                        handleArrayPreferenceChange("size", size, checked)
-                      }
-                    />
-                    <Label htmlFor={size} className="capitalize">
-                      {size}
-                    </Label>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <Separator />
-
-            <div>
-              <Label className="text-base font-medium">Faixa etária</Label>
-              <p className="mb-3 text-sm">Selecione uma ou mais opções</p>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                {[
-                  { value: "filhote", label: "Filhote (0-1 ano)" },
-                  { value: "adulto", label: "Adulto (2-7 anos)" },
-                  { value: "idoso", label: "Idoso (8+ anos)" },
-                ].map((age) => (
-                  <div key={age.value} className="flex items-center space-x-2">
-                    <Checkbox
-                      id={age.value}
-                      checked={preferences.age.includes(age.value)}
-                      onCheckedChange={(checked) =>
-                        handleArrayPreferenceChange("age", age.value, checked)
-                      }
-                    />
-                    <Label htmlFor={age.value} className="capitalize">
-                      {age.value}
-                    </Label>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <Separator />
-
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {/* Activity Level */}
-              <div>
-                <Label htmlFor="activityLevel" className="mb-2">
-                  Nível de atividade
-                </Label>
-                <Select
-                  value={preferences.activityLevel}
-                  onValueChange={(value) =>
-                    handlePrefenceChange("activityLevel", value)
-                  }
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Selecione o nível de atividade" />
-                  </SelectTrigger>
-
-                  <SelectContent>
-                    <SelectItem value="none">Sem preferência</SelectItem>
-                    <SelectItem value="Baixo">
-                      Baixo (animais calmos e relaxados)
-                    </SelectItem>
-                    <SelectItem value="Médio">
-                      Médio (animais moderadamente ativos)
-                    </SelectItem>
-                    <SelectItem value="Alto">
-                      Alto (animais de estimação muito ativos e enérgicos)
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {/* Espaço habitacional */}
-              <div>
-                <Label htmlFor="livingSpace" className="mb-2">
-                  Espaço habitacional
-                </Label>
-                <Select
-                  value={preferences.livingSpace}
-                  onValueChange={(value) =>
-                    handlePrefenceChange("livingSpace", value)
-                  }
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Selecione o espaço habitacional" />
-                  </SelectTrigger>
-
-                  <SelectContent>
-                    <SelectItem value="apartment">Apartamento</SelectItem>
-                    <SelectItem value="house-no-yard">
-                      Casa sem quintal
-                    </SelectItem>
-                    <SelectItem value="house-small-yard">
-                      Casa com quintal pequeno
-                    </SelectItem>
-                    <SelectItem value="house-large-yard">
-                      Casa com quintal grande
-                    </SelectItem>
-                    <SelectItem value="farm">Propriedade rural</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {/* experiência */}
-            <div>
-              <Label htmlFor="experience" className="mb-2">
-                Sua experiência com animais de estimação
-              </Label>
-              <Select
-                value={preferences.experience}
-                onValueChange={(value) =>
-                  handlePrefenceChange("experience", value)
-                }
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Selecione seu nível de experiência" />
-                </SelectTrigger>
-
-                <SelectContent>
-                  <SelectItem value="first-time">
-                    Dono de pet pela primeira vez
-                  </SelectItem>
-                  <SelectItem value="some">Pouca experiência</SelectItem>
-                  <SelectItem value="experienced">Muita experiência</SelectItem>
-                  <SelectItem value="professional">
-                    Profissional (veterinário, treinador, etc.)
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Deletar conta */}
-        <Card className="border-red-200">
-          <CardHeader>
-            <CardTitle className="flex items-center text-red-600">
-              <AlertTriangle className="mr-2 size-5" />
-              Deletar conta
-            </CardTitle>
-            <CardDescription>
-              Exclua permanentemente sua conta e todos os dados associados. Esta
-              ação é irreversível. Isso excluirá permanentemente sua conta,
-              todos os seus animais de estimação, solicitações, mensagens e
-              removerá todos os dados associados.
-            </CardDescription>
-          </CardHeader>
-
-          <div className="pl-4">
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="destructive" disabled={isDeleting}>
-                  <Trash2 className="mr-2 size-4" />
-                  {isDeleting ? "Deletando..." : "Deletar minha conta"}
-                </Button>
-              </AlertDialogTrigger>
-
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Tem certeza absoluta?</AlertDialogTitle>
-                  <div className="text-muted-foreground text-sm">
-                    Esta ação é irreversível. Ela excluirá permanentemente sua
-                    conta e removerá todos os seus dados de nossos servidores,
-                    incluindo:
-                    <ul className="mt-2 list-inside list-disc space-y-1">
-                      <li>Seu perfil e informações pessoais;</li>
-                      <li>Todos os animais que você adicionou para adoção;</li>
-                      <li>
-                        Todas as solicitações de adoção (enviados e recebidos);
-                      </li>
-                      <li>Todas as mensagens e conversas;</li>
-                      <li>Todas as notificações e preferências.</li>
-                    </ul>
-                  </div>
-                </AlertDialogHeader>
-
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                  <AlertDialogAction
-                    onClick={handleDeleteAccount}
-                    className="bg-red-600 hover:bg-red-700"
-                  >
-                    Sim, deletar minha conta
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+            <DeleteAccount
+              onDelete={handleDeleteAccount}
+              isDeleting={isDeleting}
+            />
           </div>
-        </Card>
 
-        {/* Botão salvar */}
-        <div className="flex justify-end">
-          <Button
-            onClick={handleSave}
-            disabled={isLoading}
-            className="w-full sm:w-auto"
+          <aside
+            aria-label="Salvar"
+            className="bg-secondary-100 hidden flex-col gap-3.5 self-start rounded-[10px] p-6 lg:sticky lg:top-24 lg:flex"
           >
-            {isLoading ? (
+            <div aria-live="polite" className="flex flex-col gap-3.5">
+              <h2 className="font-heading text-xl leading-tight font-bold">
+                {isDirty
+                  ? "Alterações não salvas"
+                  : justSaved
+                    ? "Tudo salvo!"
+                    : "Tudo em dia"}
+              </h2>
+              <p>
+                {isDirty
+                  ? "Salve para valer no seu perfil e no Feed."
+                  : justSaved
+                    ? "Suas alterações já estão valendo."
+                    : "Mude o que quiser e salve aqui."}
+              </p>
+            </div>
+            {isDirty ? (
               <>
-                <div className="mr-2 size-4 animate-spin rounded-full border-b-2 border-white"></div>
-                Salvando...
+                {saveButton}
+                {discardButton}
               </>
             ) : (
-              <>
-                <Save className="mr-2 size-4" />
-                Salvar
-              </>
+              <Link
+                href="/dashboard/profile"
+                className={`${textLinkClass} self-start`}
+              >
+                Ver meu perfil
+              </Link>
             )}
-          </Button>
+          </aside>
         </div>
-      </div>
+
+        {/* no celular, uma barra no pé da tela, só com algo para salvar */}
+        {isDirty && (
+          <div className="border-ink-100 sticky bottom-0 z-20 flex items-center gap-5 border-t bg-white px-5 py-3 md:px-8 lg:hidden">
+            {discardButton}
+            {saveButton}
+          </div>
+        )}
+      </form>
     </div>
   );
 }
