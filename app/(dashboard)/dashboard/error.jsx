@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import ErrorScreen, { PetsButton } from "@/components/error-screen";
-import { Button } from "@/components/ui/button";
+import ErrorScreen, { PetsLink, RetryButton } from "@/components/error-screen";
 
 // Erro inesperado numa página do painel: o menu e o topo continuam na tela.
 export default function DashboardError({
@@ -22,8 +21,8 @@ export default function DashboardError({
       title="Algo deu errado"
       description="Não foi possível carregar esta página. Tente de novo em instantes."
     >
-      <Button onClick={() => tryAgain()}>Tentar de novo</Button>
-      <PetsButton variant="outline" />
+      <RetryButton onClick={() => tryAgain()} />
+      <PetsLink />
     </ErrorScreen>
   );
 }

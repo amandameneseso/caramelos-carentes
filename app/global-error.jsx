@@ -2,40 +2,41 @@
 
 import Link from "next/link";
 import "./globals.css";
+import { bricolage, figtree } from "./fonts";
+import { buttonClass, textLinkClass } from "@/lib/styles";
 
 // Último recurso: erro no layout raiz. Substitui o layout inteiro, então
 // tem o próprio <html> e <body> e não usa providers (Clerk, Convex) nem os
-// componentes do site (só o Link do Next).
+// componentes do site (só o Link do Next, a fonte e as classes).
 export default function GlobalError({ retry, unstable_retry, reset }) {
   const tryAgain = retry ?? unstable_retry ?? reset;
 
   return (
     <html lang="pt-BR">
-      <body className="flex min-h-screen items-center justify-center bg-gray-50 p-6 font-sans">
+      <body
+        className={`${figtree.className} ${bricolage.variable} text-ink-900 bg-white antialiased`}
+      >
         <title>Algo deu errado | Caramelos Carentes</title>
-        <div className="max-w-md text-center">
-          <h1 className="mb-3 text-2xl font-bold text-gray-900">
+        <main className="mx-auto flex max-w-[1120px] flex-col gap-4 px-5 pt-24 pb-20 md:px-8">
+          <h1 className="font-heading text-[clamp(32px,3.6vw,44px)] leading-[1.05] font-bold tracking-[-0.02em]">
             Algo deu errado
           </h1>
-          <p className="mb-8 text-gray-600">
+          <p className="max-w-[460px] text-lg">
             O site não conseguiu carregar. Tente de novo em instantes.
           </p>
-          <div className="flex flex-col justify-center gap-3 sm:flex-row">
+          <div className="mt-2 flex flex-wrap items-center gap-x-7 gap-y-3">
             <button
               type="button"
               onClick={() => tryAgain()}
-              className="rounded-md bg-orange-500 px-4 py-2 font-medium text-white hover:bg-orange-600"
+              className={buttonClass}
             >
               Tentar de novo
             </button>
-            <Link
-              href="/"
-              className="rounded-md border border-gray-300 bg-white px-4 py-2 font-medium text-gray-700 hover:bg-gray-100"
-            >
+            <Link href="/" className={textLinkClass}>
               Voltar ao início
             </Link>
           </div>
-        </div>
+        </main>
       </body>
     </html>
   );

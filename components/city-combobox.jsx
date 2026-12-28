@@ -142,7 +142,7 @@ export default function CityCombobox({
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-50 mt-1 max-h-64 w-full overflow-auto rounded-md border bg-white py-1 text-sm shadow-lg"
+          className="border-ink-300 text-ink-900 absolute z-50 mt-1 max-h-64 w-full overflow-auto rounded-[10px] border bg-white py-1 text-sm shadow-lg"
         >
           {options.map((city, index) => (
             <li
@@ -157,7 +157,7 @@ export default function CityCombobox({
               onMouseEnter={() => setActive(index)}
               className={cn(
                 "cursor-pointer px-3 py-2",
-                index === active && "bg-orange-50 text-orange-700",
+                index === active && "bg-primary-100",
               )}
             >
               {city}
@@ -167,7 +167,7 @@ export default function CityCombobox({
       )}
 
       {open && query.trim().length >= 2 && cities && options.length === 0 && (
-        <p className="absolute z-50 mt-1 w-full rounded-md border bg-white px-3 py-2 text-sm text-gray-500 shadow-lg">
+        <p className="border-ink-300 text-ink-600 absolute z-50 mt-1 w-full rounded-[10px] border bg-white px-3 py-2 text-sm shadow-lg">
           Nenhuma cidade encontrada.
         </p>
       )}

@@ -5,7 +5,7 @@ import { ArrowLeft, User } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { figtree } from "@/app/fonts";
-import ApplicationStatusBadge from "@/components/application-status-badge";
+import ApplicationStatusLabel from "@/components/application-status-label";
 import LoadingSpinner from "@/components/loading-spinner";
 import PetGallery from "@/components/pet-gallery";
 import PetTile from "@/components/pet-tile";
@@ -82,7 +82,7 @@ function PetActions({ pet, article, currentUser, application }) {
     <div className="border-ink-100 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-[10px] border p-5">
       <div className="flex flex-col items-start gap-1.5">
         <p className="font-semibold">Seu pedido de adoção</p>
-        <ApplicationStatusBadge status={application.status} />
+        <ApplicationStatusLabel status={application.status} />
         <p className="text-ink-600">
           Enviado em{" "}
           {new Date(application.createdAt).toLocaleDateString("pt-BR")}

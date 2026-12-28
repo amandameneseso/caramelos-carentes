@@ -8,7 +8,7 @@ const STATUS_COLORS = {
   rejeitada: "bg-primary-200 text-primary-900",
 };
 
-// Situação da solicitação no design novo (lista e página da solicitação).
+// Situação da solicitação (lista, página da solicitação e página do pet).
 export default function ApplicationStatusLabel({ status }) {
   return (
     <span

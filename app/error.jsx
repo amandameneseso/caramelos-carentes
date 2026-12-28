@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import ErrorScreen, { HomeButton } from "@/components/error-screen";
-import { Button } from "@/components/ui/button";
+import ErrorScreen, { HomeLink, RetryButton } from "@/components/error-screen";
 
 // Erro inesperado numa página fora do painel (o painel tem o próprio:
 // app/(dashboard)/dashboard/error.jsx). Erros no layout raiz caem no
@@ -15,13 +14,14 @@ export default function Error({ error, retry, unstable_retry, reset }) {
   const tryAgain = retry ?? unstable_retry ?? reset;
 
   return (
-    <main className="min-h-screen bg-gray-50">
+    <main className="min-h-screen bg-white">
       <ErrorScreen
         title="Algo deu errado"
         description="Não foi possível carregar esta página. Tente de novo em instantes."
+        showLogo
       >
-        <Button onClick={() => tryAgain()}>Tentar de novo</Button>
-        <HomeButton />
+        <RetryButton onClick={() => tryAgain()} />
+        <HomeLink />
       </ErrorScreen>
     </main>
   );
