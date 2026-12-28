@@ -19,7 +19,6 @@ const NAV_LINKS = [
   { href: "#animais", label: "Adotar" },
   { href: "#como-funciona", label: "Como funciona" },
   ...(STORIES.length > 0 ? [{ href: "#historias", label: "Histórias" }] : []),
-  { href: "#voluntariar", label: "Voluntariar" },
 ];
 
 const STEPS = [
@@ -52,7 +51,6 @@ const FOOTER_COLUMNS = [
     title: "Participe",
     links: [
       { href: "#doar", label: "Doar" },
-      { href: "#voluntariar", label: "Voluntariar" },
       { href: "#", label: "Lar temporário" },
       { href: "#", label: "Eventos" },
     ],
@@ -231,39 +229,6 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* Voluntariado e novidades */}
-        <section id="voluntariar" className="bg-sage">
-          <div
-            className={`${containerClass} grid items-center gap-8 py-16 lg:grid-cols-2 lg:gap-20 lg:py-22`}
-          >
-            <div className="flex flex-col items-start gap-3">
-              <SectionHeading title="Junte-se à nossa comunidade">
-                Seja voluntário, ofereça um lar temporário ou acompanhe as
-                novidades por email.
-              </SectionHeading>
-              <a href="#" className={textLinkClass}>
-                Conhecer o voluntariado
-              </a>
-            </div>
-            {/* TODO: o cadastro de email ainda não é salvo em lugar nenhum */}
-            <div>
-              <label htmlFor="email-novidades" className="font-semibold">
-                Seu email
-              </label>
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <input
-                  id="email-novidades"
-                  type="email"
-                  autoComplete="email"
-                  className="border-secondary-600 h-13 min-w-0 shrink-0 rounded-[10px] border bg-white px-4 sm:shrink sm:grow"
-                />
-                <button type="button" className={buttonClass}>
-                  Receber novidades
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
       </main>
 
       <footer
