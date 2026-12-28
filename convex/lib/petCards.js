@@ -1,6 +1,6 @@
 import { getCurrentUserOrNull } from "./auth";
 
-// Junta a cada pet de uma lista o que o card precisa (components/pet-card.jsx):
+// Junta a cada pet de uma lista o que o card precisa (components/status-pet-tile.jsx):
 // - owner: nome e foto de quem está doando;
 // - myApplication: a última solicitação de quem está vendo para este pet.
 // Antes, cada card fazia essas 2 consultas sozinho (20 pets = 40 consultas).

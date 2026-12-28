@@ -1,318 +1,168 @@
 "use client";
 
 import { useQuery } from "convex/react";
-import { useParams, useRouter } from "next/navigation";
-import { api } from "@/convex/_generated/api";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
-import {
-  User,
-  MapPin,
-  ArrowLeft,
-  PawPrint,
-  Calendar,
-  MessageCircle,
-} from "lucide-react";
+import { ArrowLeft, User } from "lucide-react";
 import Link from "next/link";
-import PetCard from "@/components/pet-card";
+import { useParams, useRouter } from "next/navigation";
+import { figtree } from "@/app/fonts";
 import LoadingSpinner from "@/components/loading-spinner";
+import { PetTileSkeleton } from "@/components/pet-tile";
+import StatusPetTile from "@/components/status-pet-tile";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { api } from "@/convex/_generated/api";
+import { buttonClass, textLinkClass } from "@/lib/styles";
 
+const pageClass = `${figtree.className} text-ink-900 min-h-[calc(100vh-76px)] bg-white`;
+const wrapClass =
+  "mx-auto flex max-w-[1120px] flex-col px-5 pt-4 pb-20 md:px-8";
+const titleClass =
+  "font-heading text-[clamp(32px,3.6vw,44px)] leading-[1.08] font-bold tracking-[-0.02em] text-balance break-words";
+const petGridClass =
+  "grid grid-cols-1 gap-x-7 gap-y-10 min-[480px]:grid-cols-2 lg:grid-cols-3";
+
+function ProfileHeader({ user, firstName, adoptedCount }) {
+  // "novembro de 2025"
+  const memberSince = new Date(user.createdAt).toLocaleDateString("pt-BR", {
+    month: "long",
+    year: "numeric",
+  });
+
+  return (
+    <section
+      aria-label="Perfil"
+      className="flex flex-col items-start gap-x-8 gap-y-5 sm:flex-row"
+    >
+      <Avatar className="size-24 sm:size-32">
+        <AvatarImage src={user.profileImage} alt="" className="object-cover" />
+        <AvatarFallback className="bg-primary-200">
+          <User className="size-12" aria-hidden="true" />
+        </AvatarFallback>
+      </Avatar>
+      <div className="flex w-full min-w-0 flex-1 flex-col gap-3.5">
+        <div>
+          <h1 className={titleClass}>{user.name}</h1>
+          <p className="text-ink-600 mt-1.5 text-[17px]">
+            {user.location
+              ? `${user.location}, no site desde ${memberSince}`
+              : `No site desde ${memberSince}`}
+          </p>
+        </div>
+        {user.bio && (
+          <p className="max-w-[620px] text-[17px] leading-relaxed break-words whitespace-pre-line">
+            {user.bio}
+          </p>
+        )}
+        {adoptedCount > 0 && (
+          <p className="font-semibold">
+            {adoptedCount === 1
+              ? "1 pet já encontrou um lar"
+              : `${adoptedCount} pets já encontraram um lar`}{" "}
+            com a ajuda de {firstName}.
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+// Perfil público: abre também para visitantes sem login. Email e telefone
+// nunca aparecem aqui (convex/users.js, getUserById).
 export default function UserProfilePage() {
   const { id } = useParams();
   const router = useRouter();
 
   const currentUser = useQuery(api.users.getCurrentUser);
-
-  const profileUser = useQuery(api.users.getUserById, { id: id });
-  const userPets = useQuery(
-    api.pets.getPetsByOwner,
-    id ? { ownerId: id } : "skip",
-  );
+  const profileUser = useQuery(api.users.getUserById, { id });
+  const pets = useQuery(api.pets.getPetsByOwner, { ownerId: id });
 
   // undefined = ainda carregando; null = perfil não existe (ou visitante,
-  // no caso do currentUser: a página é pública)
+  // no caso do currentUser)
   if (currentUser === undefined || profileUser === undefined) {
     return <LoadingSpinner />;
   }
 
   if (!profileUser) {
     return (
-      <div className="mx-auto max-w-xl p-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Perfil indisponível</CardTitle>
-            <CardDescription>
-              Esta conta não existe mais no site.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button asChild>
-              <Link href="/dashboard/discover">Ver pets para adoção</Link>
-            </Button>
-          </CardContent>
-        </Card>
+      <div className={pageClass}>
+        <div className={`${wrapClass} items-start gap-4 pt-16`}>
+          <h1 className={titleClass}>Perfil indisponível</h1>
+          <p className="text-lg">Esta conta não existe mais no site.</p>
+          <Link href="/dashboard/discover" className={`${buttonClass} mt-2`}>
+            Ver pets para adoção
+          </Link>
+        </div>
       </div>
     );
   }
 
-  const isOwnProfile = !!currentUser && currentUser._id === profileUser._id;
-  const availablePets = userPets?.filter((pet) => pet.isAvailable);
-
-  const experienceLabels = {
-    "first-time": "Dono de pet pela primeira vez",
-    some: "Pouca experiência",
-    experienced: "Muita experiência",
-    professional: "Profissional",
+  // quem abriu o link direto não tem para onde voltar
+  const goBack = () => {
+    if (window.history.length > 1) router.back();
+    else router.push("/dashboard/discover");
   };
 
+  const isOwnProfile = currentUser?._id === profileUser._id;
+  const firstName = profileUser.name.trim().split(/\s+/)[0];
+  const availablePets = pets?.filter((pet) => pet.isAvailable);
+  const adoptedCount =
+    pets?.filter((pet) => pet.adoptionState === "adotado").length ?? 0;
+
   return (
-    <div className="mx auto max-w-6x p-4 sm:p-6">
-      <div className="mb-6">
-        <Button variant="ghost" onClick={() => router.back()} className="mb-4">
-          <ArrowLeft className="size-4" />
-        </Button>
-      </div>
+    <div className={pageClass}>
+      <div className={wrapClass}>
+        {isOwnProfile ? (
+          <div className="bg-secondary-100 mt-2 mb-7 flex flex-wrap items-center justify-between gap-x-6 rounded-[10px] px-6 py-2.5">
+            <p>É assim que as outras pessoas veem o seu perfil.</p>
+            <Link href="/dashboard/profile" className={textLinkClass}>
+              Ir para Meu perfil
+            </Link>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={goBack}
+            className={`${textLinkClass} text-primary-700 hover:text-ink-900 mb-4 gap-1.5 self-start`}
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Voltar
+          </button>
+        )}
 
-      <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-3">
-        {/* informações do perfil */}
-        <div className="lg:col-span-1">
-          <Card>
-            <CardContent className="p-6 sm:p-8">
-              <div className="text-center">
-                <Avatar className="mx-auto mb-4 size-24 sm:size-32">
-                  <AvatarImage
-                    src={profileUser?.profileImage}
-                    className="object-cover"
-                  ></AvatarImage>
-                  <AvatarFallback className="text-2xl">
-                    <User className="size-12 sm:size-16" />
-                  </AvatarFallback>
-                </Avatar>
+        <ProfileHeader
+          user={profileUser}
+          firstName={firstName}
+          adoptedCount={adoptedCount}
+        />
 
-                <h1 className="mb-2 text-2xl font-bold sm:text-3xl">
-                  {profileUser.name}
-                </h1>
-
-                {profileUser.bio && (
-                  <div className="mb-4 leading-relaxed">{profileUser.bio}</div>
-                )}
-
-                <div className="space-y-3 text-left">
-                  {profileUser.location && (
-                    <div className="flex items-center space-x-2">
-                      <MapPin className="size-4 shrink-0" />
-                      <span>{profileUser.location}</span>
-                    </div>
-                  )}
-
-                  <div className="flex items-center space-x-2">
-                    <Calendar className="size-4 shrink-0" />
-                    <span>
-                      Entrou em{" "}
-                      {new Date(profileUser.createdAt).toLocaleDateString()}
-                    </span>
-                  </div>
-                </div>
-
-                {isOwnProfile && (
-                  <div className="mt-6 space-y-3">
-                    <Link href="/dashboard/settings" className="block">
-                      <Button variant="outline" className="w-full">
-                        Editar perfil
-                      </Button>
-                    </Link>
-
-                    <Link href="/dashboard/add-pet" className="block">
-                      <Button className="w-full">Adicionar pet</Button>
-                    </Link>
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* card de estatísticas */}
-          <Card className="mt-6">
-            <CardHeader>
-              <CardTitle className="text-lg">Estatísticas</CardTitle>
-            </CardHeader>
-
-            <CardContent>
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span>Total de pets</span>
-                  <Badge variant="secondary">{userPets?.length || 0}</Badge>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <span>Pets disponíveis</span>
-                  <Badge className="bg-green-100 text-green-800">
-                    {availablePets?.length || 0}
-                  </Badge>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* card de pets */}
-        <div className="lg:col-span-2">
-          <Card>
-            <CardHeader>
-              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                <div>
-                  <CardTitle className="flex items-center">
-                    <PawPrint className="mr-2 size-5" />
-                    {isOwnProfile ? "Meus pets" : `Pets de ${profileUser.name}`}
-                  </CardTitle>
-
-                  <CardDescription className="mt-2">
-                    {isOwnProfile
-                      ? "Animais de estimação que você listou para adoção"
-                      : "Animais disponíveis para adoção"}
-                  </CardDescription>
-                </div>
-
-                <Badge
-                  variant="secondary"
-                  className="self-start sm:self-center"
-                >
-                  {availablePets?.length}{" "}
-                  {availablePets?.length === 1 ? "disponível" : "disponíveis"}
-                </Badge>
-              </div>
-            </CardHeader>
-
-            <CardContent>
-              {availablePets?.length > 0 ? (
-                <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-2 xl:grid-cols-3">
-                  {" "}
-                  {availablePets.map((pet) => (
-                    <PetCard
-                      key={pet._id}
-                      pet={pet}
-                      currentUserId={currentUser?._id}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="py-8 text-center sm:py-12">
-                  <PawPrint className="mx-auto mb-4 size-12 text-gray-400" />
-                  <h3 className="mb-2 text-lg font-semibold text-gray-900">
-                    {isOwnProfile
-                      ? "Ainda não há pets cadastrados."
-                      : "Nenhum pet disponível."}
-                  </h3>
-                  <p className="mb-4">
-                    {isOwnProfile
-                      ? "Comece adotando um animal de estimação que precise de um lar amoroso!"
-                      : "Este usuário ainda não listou nenhum animal de estimação para adoção."}
-                  </p>
-
-                  {isOwnProfile && (
-                    <Link href="/dashboard/add-pet">
-                      <Button>Adicione um pet</Button>
-                    </Link>
-                  )}
-                </div>
+        <section className="mt-14 flex flex-col gap-6 md:mt-16">
+          <h2 className="font-heading text-[26px] leading-tight font-bold md:text-[28px]">
+            Pets para adoção
+          </h2>
+          {availablePets?.length === 0 ? (
+            <div className="flex flex-col items-start gap-5">
+              <p className="text-[17px]">
+                {isOwnProfile
+                  ? "Você não tem nenhum pet para adoção no momento."
+                  : `${firstName} não tem nenhum pet para adoção no momento.`}
+              </p>
+              {!isOwnProfile && (
+                <Link href="/dashboard/discover" className={buttonClass}>
+                  Ver outros pets
+                </Link>
               )}
-            </CardContent>
-          </Card>
-
-          {/* preferências */}
-          {isOwnProfile && currentUser.preferences && (
-            <Card className="mt-6">
-              <CardHeader>
-                <CardTitle>Suas preferências</CardTitle>
-                <CardDescription>
-                  Essas preferências nos ajudam a recomendar os animais de
-                  estimação perfeitos para você.
-                </CardDescription>
-              </CardHeader>
-
-              <CardContent>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  {currentUser.preferences.petType &&
-                    currentUser.preferences.petType.length > 0 && (
-                      <div>
-                        <h4 className="mb-2 font-medium text-gray-900">Tipo</h4>
-                        <div className="flex flex-wrap gap-2">
-                          {currentUser.preferences.petType.map((type) => (
-                            <Badge
-                              key={type}
-                              variant="outline"
-                              className="capitalize"
-                            >
-                              {type}
-                            </Badge>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                  {currentUser.preferences.size &&
-                    currentUser.preferences.size.length > 0 && (
-                      <div>
-                        <h4 className="mb-2 font-medium text-gray-900">
-                          Tamanho
-                        </h4>
-                        <div className="flex flex-wrap gap-2">
-                          {currentUser.preferences.size.map((size) => (
-                            <Badge
-                              key={size}
-                              variant="outline"
-                              className="capitalize"
-                            >
-                              {size}
-                            </Badge>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                  {currentUser.preferences.activityLevel && (
-                    <div>
-                      <h4 className="mb-2 font-medium text-gray-900">
-                        Nível de atividade
-                      </h4>
-                      <Badge variant="outline" className="capitalize">
-                        {currentUser.preferences.activityLevel}
-                      </Badge>
-                    </div>
-                  )}
-
-                  {currentUser.preferences.experience && (
-                    <div>
-                      <h4 className="mb-2 font-medium text-gray-900">
-                        Experiência
-                      </h4>
-                      <Badge variant="outline">
-                        {experienceLabels[currentUser.preferences.experience] ||
-                          currentUser.preferences.experience}{" "}
-                      </Badge>
-                    </div>
-                  )}
-                </div>
-
-                <div className="mt-4">
-                  <Link href="/dashboard/settings">
-                    <Button variant="default" size="sm">
-                      Atualizar preferências
-                    </Button>
-                  </Link>
-                </div>
-              </CardContent>
-            </Card>
+            </div>
+          ) : (
+            <div className={petGridClass}>
+              {/* sem currentUserId: no próprio perfil, o card sai como os
+                  outros veem, sem o selo "Seu pet" */}
+              {availablePets
+                ? availablePets.map((pet) => (
+                    <StatusPetTile key={pet._id} pet={pet} />
+                  ))
+                : [1, 2, 3].map((n) => <PetTileSkeleton key={n} />)}
+            </div>
           )}
-        </div>
+        </section>
       </div>
     </div>
   );

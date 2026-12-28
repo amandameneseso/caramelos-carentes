@@ -28,7 +28,7 @@ const formatBRL = (value) =>
   value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 // Situação do pet, em uma frase. O processo de adoção tem prioridade sobre a
-// disponibilidade, como no PetStatusBadge.
+// disponibilidade escolhida pelo doador.
 function petStatus(pet) {
   if (pet.adoptionState === "adotado")
     return { text: "Já encontrou um lar", className: "text-ink-600" };
