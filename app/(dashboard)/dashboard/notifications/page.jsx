@@ -1,243 +1,234 @@
 "use client";
 
-import { useQuery, useMutation } from "convex/react";
-import { api } from "@/convex/_generated/api";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import {
-  Ban,
-  Bell,
-  PawPrint,
-  MessageCircle,
-  Check,
-  CheckCheck,
-  Eye,
-  House,
-  Trash2,
-  Undo2,
-  X,
-} from "lucide-react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import Link from "next/link";
 import { toast } from "sonner";
+import { figtree } from "@/app/fonts";
 import LoadingSpinner from "@/components/loading-spinner";
+import { api } from "@/convex/_generated/api";
+import { buttonClass, textLinkClass } from "@/lib/styles";
+import { cn } from "@/lib/utils";
+
+const PAGE_SIZE = 20; // lidas por vez
+
+const sectionTitleClass =
+  "font-heading text-[26px] leading-tight font-bold md:text-[28px]";
+
+// "Hoje, 10:42", "Ontem, 18:30" ou "18/12/2026, 14:07"
+function formatDate(timestamp) {
+  const date = new Date(timestamp);
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+
+  let day = date.toLocaleDateString("pt-BR");
+  if (date.toDateString() === new Date().toDateString()) day = "Hoje";
+  else if (date.toDateString() === yesterday.toDateString()) day = "Ontem";
+
+  const time = date.toLocaleTimeString("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  return `${day}, ${time}`;
+}
+
+// relatedId é o id da solicitação. Não há link nos avisos sem solicitação
+// (ex.: a conta da outra pessoa foi excluída) nem no tipo "message", das
+// notificações antigas do chat removido.
+function getApplicationHref({ type, relatedId }) {
+  return relatedId && type !== "message"
+    ? `/dashboard/applications/${relatedId}`
+    : null;
+}
+
+function NotificationItem({ notification, onOpen, onRead, onDelete }) {
+  const { title, message, isRead, createdAt } = notification;
+  const href = getApplicationHref(notification);
+
+  return (
+    <li className="border-ink-100 flex flex-col gap-x-8 gap-y-3 border-t pt-5 pb-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex min-w-0 gap-3.5">
+        {!isRead && (
+          <span
+            aria-hidden="true"
+            className="bg-primary-700 mt-2 size-2.5 shrink-0 rounded-full"
+          />
+        )}
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h3 className="text-[17px] font-semibold">{title}</h3>
+          <p className="max-w-[620px] break-words">{message}</p>
+          <p className="text-ink-600 mt-0.5">{formatDate(createdAt)}</p>
+          <div className="flex flex-wrap gap-x-5.5">
+            {!isRead && (
+              <button
+                type="button"
+                onClick={onRead}
+                aria-label={`Marcar como lida: ${title}`}
+                className={`${textLinkClass} hover:text-ink-600`}
+              >
+                Marcar como lida
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onDelete}
+              aria-label={`Excluir: ${title}`}
+              className={`${textLinkClass} text-ink-600 hover:text-ink-900`}
+            >
+              Excluir
+            </button>
+          </div>
+        </div>
+      </div>
+      {href && (
+        <Link
+          href={href}
+          onClick={onOpen}
+          className={cn(
+            buttonClass,
+            "min-h-12 shrink-0 px-5.5 max-sm:mb-2",
+            isRead &&
+              "border-ink-900 text-ink-900 hover:bg-background-100 border bg-white",
+          )}
+        >
+          Ver solicitação
+        </Link>
+      )}
+    </li>
+  );
+}
 
 export default function NotificationsPage() {
   const currentUser = useQuery(api.users.getCurrentUser);
-  const notifications = useQuery(
-    api.notifications.getNotificationsByUser,
+  const unread = useQuery(
+    api.notifications.getUnreadNotifications,
     currentUser ? {} : "skip",
+  );
+  // as já lidas vêm aos poucos, pelo botão "Ver mais"
+  const {
+    results: read,
+    status,
+    loadMore,
+  } = usePaginatedQuery(
+    api.notifications.getReadNotifications,
+    currentUser ? {} : "skip",
+    { initialNumItems: PAGE_SIZE },
   );
   const markAsRead = useMutation(api.notifications.markAsRead);
   const markAllAsRead = useMutation(api.notifications.markAllAsRead);
   const deleteNotification = useMutation(api.notifications.deleteNotification);
 
-  const hasUnread = notifications?.some((n) => !n.isRead);
+  if (!currentUser || !unread || status === "LoadingFirstPage") {
+    return <LoadingSpinner />;
+  }
+
+  const handleMarkAsRead = async (id) => {
+    try {
+      await markAsRead({ id });
+      toast.success("Notificação marcada como lida.");
+    } catch (error) {
+      console.error("Erro ao marcar a notificação como lida", error);
+      toast.error("Não foi possível marcar como lida. Tente novamente.");
+    }
+  };
 
   const handleMarkAllAsRead = async () => {
     try {
       const count = await markAllAsRead();
       toast.success(
         count === 1
-          ? "1 notificação marcada como lida"
-          : `${count} notificações marcadas como lidas`,
+          ? "1 notificação marcada como lida."
+          : `${count} notificações marcadas como lidas.`,
       );
     } catch (error) {
       console.error("Erro ao marcar todas como lidas", error);
-      toast.error(
-        "Falha ao marcar as notificações como lidas. Tente novamente.",
-      );
+      toast.error("Não foi possível marcar como lidas. Tente novamente.");
     }
   };
 
-  const handleDelete = async (notificationId) => {
+  const handleDelete = async (id) => {
     try {
-      await deleteNotification({ id: notificationId });
-      toast.success("Notificação excluída");
+      await deleteNotification({ id });
+      toast.success("Notificação excluída.");
     } catch (error) {
-      console.error("Erro ao excluir notificação", error);
-      toast.error("Falha ao excluir a notificação. Tente novamente.");
+      console.error("Erro ao excluir a notificação", error);
+      toast.error("Não foi possível excluir a notificação. Tente novamente.");
     }
   };
 
-  const handleMarkAsRead = async (notificationId) => {
-    try {
-      await markAsRead({ id: notificationId });
-      toast.success("Notificação lida");
-    } catch (error) {
-      console.error("Erro ao marcar notificação como lida", error);
-      toast.error("Falha ao marcar notificação como lida. Tente novamente.");
-    }
+  // Abrir a solicitação também marca como lida (o número do sininho cai).
+  const handleOpen = (notification) => {
+    if (notification.isRead) return;
+    markAsRead({ id: notification._id }).catch((error) =>
+      console.error("Erro ao marcar a notificação como lida", error),
+    );
   };
 
-  const getNotificationIcon = (type) => {
-    switch (type) {
-      case "adoption_request":
-        return <PawPrint className="size-5 text-orange-500" />;
-      case "application_approved":
-        return <Check className="size-5 text-green-500" />;
-      case "application_completed":
-        return <House className="size-5 text-emerald-600" />;
-      case "application_rejected":
-        return <X className="size-5 text-red-500" />;
-      case "application_closed":
-        return <Ban className="size-5 text-gray-500" />;
-      case "application_canceled":
-        return <Undo2 className="size-5 text-orange-500" />;
-      case "message": // legado: notificações antigas do chat removido
-        return <MessageCircle className="size-5 text-blue-500" />;
-      default:
-        return <Bell className="size-5 text-gray-500" />;
-    }
-  };
-
-  // Abrir a notificação também a marca como lida (o número do sininho cai).
-  const markReadOnOpen = (notification) => {
-    if (!notification.isRead) {
-      markAsRead({ id: notification._id }).catch((error) =>
-        console.error("Erro ao marcar notificação como lida", error),
-      );
-    }
-  };
-
-  const getNotificationAction = (notification) => {
-    // avisos sem solicitação (ex.: a conta da outra pessoa foi excluída)
-    if (!notification.relatedId) return null;
-    switch (notification.type) {
-      case "adoption_request":
-      case "application_approved":
-      case "application_completed":
-      case "application_rejected":
-      case "application_closed":
-      case "application_canceled":
-        // relatedId é o id da solicitação nesses tipos
-        return (
-          <Link
-            href={`/dashboard/applications/${notification.relatedId}`}
-            onClick={() => markReadOnOpen(notification)}
-          >
-            <Button size="sm" variant="outline">
-              Ver solicitação
-            </Button>
-          </Link>
-        );
-      default:
-        return null;
-    }
-  };
-
-  if (!currentUser) return <LoadingSpinner />;
+  const renderList = (items) => (
+    <ul>
+      {items.map((notification) => (
+        <NotificationItem
+          key={notification._id}
+          notification={notification}
+          onOpen={() => handleOpen(notification)}
+          onRead={() => handleMarkAsRead(notification._id)}
+          onDelete={() => handleDelete(notification._id)}
+        />
+      ))}
+    </ul>
+  );
 
   return (
-    <div className="mx-auto max-w-4xl p-6">
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="mb-2 text-3xl font-bold text-gray-900">
-            Notificações
-          </h1>
-          <p>Mantenha-se atualizado(a) sobre seus pedidos de adoção.</p>
-        </div>
-        {hasUnread && (
-          <Button variant="outline" size="sm" onClick={handleMarkAllAsRead}>
-            <CheckCheck className="mr-2 size-4" />
-            Marcar todas como lidas
-          </Button>
+    <div
+      className={`${figtree.className} text-ink-900 min-h-[calc(100vh-76px)] bg-white`}
+    >
+      <div className="mx-auto flex max-w-[1120px] flex-col gap-10 px-5 pt-10 pb-20 md:gap-12 md:px-8 md:pt-12">
+        <h1 className="font-heading text-[clamp(32px,3.6vw,44px)] leading-[1.05] font-bold tracking-[-0.02em]">
+          Notificações
+        </h1>
+
+        {unread.length > 0 && (
+          <section className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-6">
+              <h2 className={sectionTitleClass}>Novas</h2>
+              <button
+                type="button"
+                onClick={handleMarkAllAsRead}
+                className={`${textLinkClass} text-primary-700 hover:text-ink-900`}
+              >
+                Marcar todas como lidas
+              </button>
+            </div>
+            {renderList(unread)}
+          </section>
         )}
-      </div>
 
-      <div className="space-y-4">
-        {notifications && notifications.length > 0 ? (
-          notifications.map((notification) => (
-            <Card
-              key={notification._id}
-              className={`transition-all duration-200 ${!notification.isRead ? "border-orange-200 bg-orange-50" : "hover:shadow-sm"}`}
-            >
-              <CardContent className="p-6">
-                <div className="flex items-start space-x-4">
-                  <div className="shrink-0">
-                    {getNotificationIcon(notification.type)}
-                  </div>
+        {read.length > 0 && (
+          <section className="flex flex-col gap-3">
+            <h2 className={sectionTitleClass}>Anteriores</h2>
+            {renderList(read)}
+            {status !== "Exhausted" && (
+              <button
+                type="button"
+                onClick={() => loadMore(PAGE_SIZE)}
+                disabled={status === "LoadingMore"}
+                className="border-ink-900 hover:bg-background-100 mt-4 min-h-12 self-center rounded-[10px] border bg-white px-7 font-semibold transition-colors disabled:opacity-60"
+              >
+                {status === "LoadingMore" ? "Carregando..." : "Ver mais"}
+              </button>
+            )}
+          </section>
+        )}
 
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1">
-                        <div className="mb-1 flex items-center space-x-2">
-                          <h3 className="text-lg font-semibold text-gray-900">
-                            {notification.title}
-                          </h3>
-                          {!notification.isRead && (
-                            <Badge variant="default" className="bg-orange-500">
-                              Novo
-                            </Badge>
-                          )}
-                        </div>
-
-                        <p className="mb-2 text-gray-700">
-                          {notification.message}
-                        </p>
-                        <p className="text-sm text-gray-500">
-                          {new Date(
-                            notification.createdAt,
-                          ).toLocaleDateString()}{" "}
-                          às{" "}
-                          {new Date(
-                            notification.createdAt,
-                          ).toLocaleTimeString()}
-                        </p>
-                      </div>
-
-                      <div className="ml-4 flex items-center space-x-2">
-                        {!notification.isRead && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => handleMarkAsRead(notification._id)}
-                            title="Marcar notificação como lida"
-                          >
-                            <Eye className="size-4" />
-                          </Button>
-                        )}
-                        {getNotificationAction(notification)}
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handleDelete(notification._id)}
-                          title="Excluir notificação"
-                          aria-label="Excluir notificação"
-                        >
-                          <Trash2 className="size-4 text-gray-500" />
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))
-        ) : (
-          <Card className="py-12 text-center">
-            <CardContent>
-              <Bell className="mx-auto mb-4 size-12 text-gray-400" />
-              <h3 className="mb-2 text-lg font-semibold text-gray-900">
-                Nenhuma notificação ainda.
-              </h3>
-              <p className="mb-4">
-                Você receberá notificações quando alguém enviar uma solicitação
-                de adoção aos seus pets ou quando houver atualizações sobre suas
-                solicitações.
-              </p>
-
-              <Link href="/dashboard/discover">
-                <Button>Ver pets</Button>
-              </Link>
-            </CardContent>
-          </Card>
+        {unread.length === 0 && read.length === 0 && (
+          <div className="-mt-4 flex flex-col items-start gap-5">
+            <p className="max-w-[520px] text-[17px]">
+              Nenhuma notificação por enquanto. Avisamos aqui quando alguém
+              quiser adotar um pet seu ou responder a uma solicitação sua.
+            </p>
+            <Link href="/dashboard/discover" className={buttonClass}>
+              Ver pets para adoção
+            </Link>
+          </div>
         )}
       </div>
     </div>

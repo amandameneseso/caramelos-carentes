@@ -29,12 +29,47 @@ describe("notificações", () => {
   test("cada usuário só vê as próprias", async () => {
     const { ana, bia } = await seed();
     expect(
-      await ana.as.query(api.notifications.getNotificationsByUser, {}),
+      await ana.as.query(api.notifications.getUnreadNotifications, {}),
     ).toHaveLength(2);
     expect(
-      await bia.as.query(api.notifications.getNotificationsByUser, {}),
+      await bia.as.query(api.notifications.getUnreadNotifications, {}),
     ).toHaveLength(0);
     expect(await ana.as.query(api.notifications.getUnreadCount, {})).toBe(2);
+  });
+
+  test("lidas vêm em páginas, só as próprias e sem as não lidas", async () => {
+    const { t, ana, bia } = await seed(1); // 1 não lida da Ana
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 25; i++) {
+        await ctx.db.insert("notifications", {
+          userId: ana.id,
+          type: "application_approved",
+          title: `Lida ${i}`,
+          message: "m",
+          isRead: true,
+          createdAt: i,
+        });
+      }
+    });
+    const read = (user, cursor = null) =>
+      user.as.query(api.notifications.getReadNotifications, {
+        paginationOpts: { numItems: 20, cursor },
+      });
+
+    const first = await read(ana);
+    expect(first.page).toHaveLength(20);
+    expect(first.page[0].title).toBe("Lida 24"); // mais recente primeiro
+    expect(first.isDone).toBe(false);
+
+    const second = await read(ana, first.continueCursor);
+    expect(second.page).toHaveLength(5);
+    expect(second.page.at(-1).title).toBe("Lida 0");
+
+    expect((await read(bia)).page).toHaveLength(0);
+    expect((await read({ as: t })).page).toHaveLength(0); // sem login
+    expect(
+      await ana.as.query(api.notifications.getUnreadNotifications, {}),
+    ).toHaveLength(1);
   });
 
   test("contagem de não lidas tem teto de 100", async () => {
@@ -53,12 +88,19 @@ describe("notificações", () => {
       }
     });
     expect(await ana.as.query(api.notifications.getUnreadCount, {})).toBe(100);
+
+    const unread = await ana.as.query(
+      api.notifications.getUnreadNotifications,
+      {},
+    );
+    expect(unread).toHaveLength(100);
+    expect(unread[0].createdAt).toBe(104); // as mais recentes
   });
 
   test("marcar como lida: só a destinatária", async () => {
     const { ana, bia } = await seed(1);
     const [notif] = await ana.as.query(
-      api.notifications.getNotificationsByUser,
+      api.notifications.getUnreadNotifications,
       {},
     );
 
@@ -81,7 +123,7 @@ describe("notificações", () => {
   test("excluir: só a destinatária", async () => {
     const { ana, bia } = await seed(1);
     const [notif] = await ana.as.query(
-      api.notifications.getNotificationsByUser,
+      api.notifications.getUnreadNotifications,
       {},
     );
 
@@ -93,7 +135,7 @@ describe("notificações", () => {
       id: notif._id,
     });
     expect(
-      await ana.as.query(api.notifications.getNotificationsByUser, {}),
+      await ana.as.query(api.notifications.getUnreadNotifications, {}),
     ).toHaveLength(0);
   });
 });

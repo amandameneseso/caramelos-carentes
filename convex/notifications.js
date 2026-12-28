@@ -1,4 +1,5 @@
 import { mutation, query } from "./_generated/server";
+import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { getCurrentUserOrNull, requireOwner, requireUser } from "./lib/auth";
 
@@ -6,8 +7,13 @@ import { getCurrentUserOrNull, requireOwner, requireUser } from "./lib/auth";
 // criadas pelo servidor (ver lib/notifications.js), dentro de
 // createApplication e as ações do processo de adoção.
 
-// Notificações do usuário logado.
-export const getNotificationsByUser = query({
+// Teto das não lidas: acima disso o sininho mostra "99+" e a página mostra as
+// mais recentes; as outras aparecem conforme estas são lidas.
+const UNREAD_LIMIT = 100;
+
+// Notificações não lidas do usuário logado, da mais recente para a mais
+// antiga, até UNREAD_LIMIT.
+export const getUnreadNotifications = query({
   args: {},
   handler: async (ctx) => {
     const user = await getCurrentUserOrNull(ctx);
@@ -15,9 +21,29 @@ export const getNotificationsByUser = query({
 
     return await ctx.db
       .query("notifications")
-      .withIndex("by_user", (q) => q.eq("userId", user._id))
+      .withIndex("by_read_status", (q) =>
+        q.eq("userId", user._id).eq("isRead", false),
+      )
       .order("desc")
-      .collect();
+      .take(UNREAD_LIMIT);
+  },
+});
+
+// Notificações já lidas do usuário logado, aos poucos (botão "Ver mais"), da
+// mais recente para a mais antiga.
+export const getReadNotifications = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, args) => {
+    const user = await getCurrentUserOrNull(ctx);
+    if (!user) return { page: [], isDone: true, continueCursor: "" };
+
+    return await ctx.db
+      .query("notifications")
+      .withIndex("by_read_status", (q) =>
+        q.eq("userId", user._id).eq("isRead", true),
+      )
+      .order("desc")
+      .paginate(args.paginationOpts);
   },
 });
 
@@ -60,11 +86,7 @@ export const deleteNotification = mutation({
   },
 });
 
-// Teto da contagem: acima disso o sininho mostra "99+", então não é preciso
-// ler todas as notificações não lidas.
-const UNREAD_COUNT_LIMIT = 100;
-
-// Quantidade de notificações não lidas do usuário logado, até UNREAD_COUNT_LIMIT.
+// Quantidade de notificações não lidas do usuário logado, até UNREAD_LIMIT.
 export const getUnreadCount = query({
   args: {},
   handler: async (ctx) => {
@@ -76,7 +98,7 @@ export const getUnreadCount = query({
       .withIndex("by_read_status", (q) =>
         q.eq("userId", user._id).eq("isRead", false),
       )
-      .take(UNREAD_COUNT_LIMIT);
+      .take(UNREAD_LIMIT);
 
     return unread.length;
   },
